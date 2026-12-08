@@ -4,17 +4,21 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
     groups:
-      expo:
-        patterns:
-          - expo
-          - expo-*
-          - '@expo/*'
-          - react
-          - '@types/react'
-          - react-native
-          - react-native-*
+      expo-sdk:
+        patterns: ["expo", "expo-*", "@expo/*", "react", "@types/react", "react-native", "react-native-*"]
+      npm-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
