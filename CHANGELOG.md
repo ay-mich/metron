@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.0.0] - 2026-12-08
 
+Build this source version using the [Android guide](docs/android.md).
+
 ### Added
 - Today daily-goal progress bar in the Overview hero card and Today per-app budget progress bar + goal line on App Detail charts.
 - Interactive month readout on Monthly Trend chart, tappable category filtering from By Category charts to the Apps tab, and category filter chips + budget limit badges in the Apps list.
@@ -33,5 +35,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Removed
 - Removed unreachable notification-pull UI/analytics and unused `getDeviceUsageStatsAsync` native method.
 
-[Unreleased]: https://github.com/ay-mich/metron/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/ay-mich/metron/releases/tag/v1.0.0
+[Unreleased]: https://github.com/ay-mich/metron/compare/ff3eb7f1807a1c87680c57a2a26194a06234b6f6...main
+[1.0.0]: https://github.com/ay-mich/metron/tree/ff3eb7f1807a1c87680c57a2a26194a06234b6f6

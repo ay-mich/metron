@@ -2,20 +2,34 @@
 
 <img src="assets/metron-icon.png" width="128" height="128" alt="Metron app icon">
 
-Metron is an open-source Android screen-time tracker. See which apps you use, when you use them, and how your habits change over time. Metron stores your history on your phone and runs without an account or a cloud service.
+Metron is a local-first screen-time tracker for Android. See which apps you use, when you use them, and how your habits change over time. Your history stays on your phone, and the app runs without an account or cloud service.
+
+[![CI](https://github.com/ay-mich/metron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ay-mich/metron/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 - Browse daily and weekly trends by app and category, with hourly detail when Android provides it.
 - Set a daily screen-time goal or per-app budgets and choose which apps count toward your totals.
 - Keep the history Metron has already captured as Android ages out its own records.
 - Export daily usage as CSV or move your history and preferences with a JSON backup.
 
+<p>
+  <img src="docs/screenshots/overview.webp" width="250" alt="Metron overview with today's screen time, insights and budget progress">
+  <img src="docs/screenshots/history.webp" width="250" alt="Metron history with daily screen time by category over two weeks">
+  <img src="docs/screenshots/app-detail.webp" width="250" alt="Metron app detail with daily usage and a session-length breakdown">
+</p>
+
+*Android screenshots with synthetic usage data.*
+
 ## Try it on Android
 
 Metron uses Android's Usage Access setting and requires a native build. The minimum Android version is 7.0 (API 24). The data Android makes available varies by version and device.
 
-Clone this repository and install Node.js 26, JDK 17, and the [Android build tools](docs/android.md#prerequisites). Run these commands from the repository root.
+For a quick test, the [CI workflow](https://github.com/ay-mich/metron/actions/workflows/ci.yml) provides a `metron-debug-apk` artifact on successful `main` builds for seven days. See the [Android guide](docs/android.md#build-a-debug-apk) for installation.
+
+To build from source, install Node.js 26, JDK 17, and the [Android build tools](docs/android.md#prerequisites), then run:
 
 ```sh
+git clone https://github.com/ay-mich/metron.git
+cd metron
 npm ci
 npm run prebuild -- --platform android --no-install
 (cd android && ./gradlew :app:assembleDebug)
@@ -24,15 +38,19 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 Open Metron, choose **Open Usage Access Settings**, and allow access for Metron. Return to the app and tap **I've enabled access**. If you need another import, use **Settings → Refresh now**.
 
-The debug APK includes its JavaScript bundle and can run without a Metro server. Usage tracking requires the Android native module, which Expo Go cannot load. Debug APKs retain development permissions (`INTERNET`, `ACCESS_LOCAL_NETWORK`, `SYSTEM_ALERT_WINDOW`), `android:debuggable`, and the debug signing key; for daily personal use, build a signed release APK where network permissions are stripped. See the [Android guide](docs/android.md) and [Privacy and data guide](docs/privacy.md) for setup, signing, and troubleshooting.
+The debug APK includes its JavaScript bundle and can run without a Metro server. Expo Go lacks the native module needed for Usage Access. Debug builds retain development permissions and allow debugging. For daily use, [build a signed release APK](docs/android.md#prepare-a-release), which omits the development network permissions.
 
 ## Privacy
 
 Metron reads Android's usage statistics and stores aggregates and preferences in SQLite. It has no telemetry, remote logging, or app-managed cloud sync. CSV exports and JSON backups can contain sensitive usage data. Your choices in Android's share sheet determine where those files go. [Privacy and data guide](docs/privacy.md)
 
+## How it works
+
+A [Kotlin Expo module](modules/metron-usage-stats) summarizes Android usage events and falls back to daily totals when detailed events are unavailable. The app stores the summaries in [SQLite](src/db) and preserves detailed history after Android ages out the underlying events. [TypeScript services](src/services) load the data for the [React Native and Expo Router screens](src/app).
+
 ## Contributing
 
-Expo SDK 58 generates the Android project and loads the Kotlin UsageStats module. The interface uses React Native and Expo Router. The [contribution guide](CONTRIBUTING.md) covers local checks and bug reports. The [Git workflow](docs/git-workflow.md) covers forks, branches, and pull requests. Report suspected vulnerabilities through the [security policy](SECURITY.md).
+See the [contribution guide](CONTRIBUTING.md) for local checks, the [changelog](CHANGELOG.md) for version history, and the [security policy](SECURITY.md) for private vulnerability reports.
 
 ## License
 
