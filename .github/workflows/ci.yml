@@ -18,10 +18,49 @@ jobs:
     name: Typecheck, tests, Knip, and npm audit
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      build_apk: ${{ steps.scope.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Decide whether to build the APK
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          bundle=false
+          build=true
+          if [[ "$EVENT" == pull_request ]]; then
+            # GitHub checks out the test merge commit. Its first parent is the base.
+            base=HEAD^1
+          else
+            base="$BEFORE"
+          fi
+          if [[ "$EVENT" != workflow_dispatch ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/apk-paths"
+            build=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/licenses/*|LICENSE|THIRD_PARTY_NOTICES.md) ;;
+                docs/*|src/__tests__/*|README.md|CHANGELOG.md|AGENTS.md|CONTRIBUTING.md|SECURITY.md|.github/CODEOWNERS|.github/dependabot.yml) continue ;;
+                src/*.ts|src/*.tsx)
+                  # App code is typechecked and tested on PRs; main packages the new bundle.
+                  if [[ "$EVENT" == pull_request ]]; then
+                    bundle=true
+                    continue
+                  fi ;;
+              esac
+              build=true
+              break
+            done < "$RUNNER_TEMP/apk-paths"
+          fi
+          echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Full Android build required: $build" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -31,6 +70,9 @@ jobs:
       - run: npm test
       - run: npm run lint:unused
       - run: npm audit --audit-level=high
+      - name: Verify Android JavaScript bundle
+        if: steps.scope.outputs.bundle == 'true' && steps.scope.outputs.build == 'false'
+        run: npx --no-install expo export --platform android --output-dir "$RUNNER_TEMP/metron-bundle"
 
   secrets:
     name: Secret scan
@@ -55,6 +97,8 @@ jobs:
 
   android:
     name: Build Android debug APK
+    needs: [checks, secrets]
+    if: needs.checks.outputs.build_apk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -113,14 +157,14 @@ jobs:
       - name: Verify the APK contains the JavaScript bundle
         run: unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/index.android.bundle > /dev/null
       - name: Prepare APK and license files
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p dist/metron-debug
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/metron-debug/metron-debug.apk
           cp --parents LICENSE THIRD_PARTY_NOTICES.md docs/licenses/expo-mit.txt \
             modules/metron-usage-stats/LICENSE dist/metron-debug/
       - name: Upload debug APK
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: metron-debug-apk

@@ -24,7 +24,7 @@ Where did your screen time go today? Metron shows which Android apps took up the
 
 Metron uses Android's Usage Access setting and requires a native build. The minimum Android version is 7.0 (API 24). The data Android makes available varies by version and device.
 
-For a quick test, the [CI workflow](https://github.com/ay-mich/metron/actions/workflows/ci.yml) provides a `metron-debug-apk` artifact on successful `main` builds for seven days. See the [Android guide](docs/android.md#build-a-debug-apk) for installation.
+For a quick test, the [CI workflow](https://github.com/ay-mich/metron/actions/workflows/ci.yml) provides a `metron-debug-apk` artifact on successful app-changing `main` builds and manual runs for seven days. See the [Android guide](docs/android.md#build-a-debug-apk) for installation.
 
 To build from source, install Node.js 26, JDK 17, and the [Android build tools](docs/android.md#prerequisites), then run:
 
