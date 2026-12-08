@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to Metron will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Today daily-goal progress bar in the Overview hero card and Today per-app budget progress bar + goal line on App Detail charts.
+- Interactive month readout on Monthly Trend chart, tappable category filtering from By Category charts to the Apps tab, and category filter chips + budget limit badges in the Apps list.
+- Prev/Next day navigation stepper in Day Detail, custom minute inputs for daily goals and per-app budgets, quick date-range presets for JSON backups, and tabular numerals across metric readouts.
+
+### Changed
+- Renamed application, Android package ID (`com.kindled.metron`), database filename (`metron.db`), native usage stats module (`modules/metron-usage-stats`), and documentation to Metron.
+- Optimized SQLite performance: dropped redundant date indexes on composite primary keys (`SCHEMA_VERSION = 8`), tuned `synchronous = NORMAL` and `temp_store = MEMORY`, moved hourly/heatmap/data-health aggregations into SQL, added `PRAGMA data_version` caching on Overview and History loaders, batched backfill commits, and pruned `refresh_runs` beyond the latest 100 entries.
+- Streamed CSV exports in paged WAL-snapshot chunks instead of loading full history into memory.
+- Shared a TTL-validated `AppMetadataResolver` cache across Android capture calls and optimized `AppsTabScreen` filtering/rendering with `useDeferredValue` and memoized list rows.
+- Collapsed Overview's Behavioral Patterns deep-dive cards under an expandable summary toggle by default to improve scanability.
+- Reorganized source files into `src/domain/`, `src/db/`, `src/services/`, `src/components/ui/`, `src/components/charts/`, and `src/components/overview/`, and split the Android Kotlin module into focused components.
+- Hardened backup validation for app categories, daily goal/limit bounds, duplicate metadata keys, and duration bounds.
+- Pruned stale temporary export files automatically on startup and before new exports, and cleared cached app icons during local data reset.
+- Clarified debug vs. release APK permission and signing differences in documentation.
+
+### Fixed
+- Synced restored `theme_mode` and `daily_goal_minutes` preferences immediately in app state after JSON restore.
+- Handled missing/invalid route params, midnight date rollovers, async load errors (including when stale data is visible), and concurrent Settings actions safely.
+- Aligned 7-day per-app trend calculation with completed-day daily averages and fixed Android `UsageEventsAggregator` screen-on, late-night noise, morning wake-up, and `getUsageStats` bucket fallback edge cases.
+- Made SVG clip-path IDs unique per `DailyBarChart` instance and added `PRAGMA busy_timeout = 5000` on the WAL reader connection.
+
+### Removed
+- Removed unreachable notification-pull UI/analytics and unused `getDeviceUsageStatsAsync` native method.

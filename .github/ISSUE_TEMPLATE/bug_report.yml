@@ -1,0 +1,47 @@
+name: Bug report
+description: Report an unexpected error, crash, or incorrect usage calculation.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please redact personal app names, package names, and usage history from any logs or screenshots.
+        For security vulnerabilities, use the private Security Advisories form instead of a public issue.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Metron
+        2. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      placeholder: e.g. 1.0.0 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Android version and device / emulator
+      placeholder: e.g. Android 15 on Pixel 8
+    validations:
+      required: true
+  - type: checkboxes
+    id: usage_access
+    attributes:
+      label: Diagnostics
+      options:
+        - label: Android Usage Access is granted for Metron
+        - label: Settings -> Refresh now did not resolve the issue
