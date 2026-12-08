@@ -2,14 +2,9 @@
 
 <img src="assets/metron-icon.png" width="128" height="128" alt="Metron app icon">
 
-Metron is a local-first screen-time tracker for Android. See which apps you use, when you use them, and how your habits change over time. Your history stays on your phone, and the app runs without an account or cloud service.
+Where did your screen time go today? Metron shows which Android apps took up the most time and how today compares with your recent habits. Your usage history stays on your phone, and you can get started without an account.
 
 [![CI](https://github.com/ay-mich/metron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ay-mich/metron/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
-
-- Browse daily and weekly trends by app and category, with hourly detail when Android provides it.
-- Set a daily screen-time goal or per-app budgets and choose which apps count toward your totals.
-- Keep the history Metron has already captured as Android ages out its own records.
-- Export daily usage as CSV or move your history and preferences with a JSON backup.
 
 <p>
   <img src="docs/screenshots/overview.webp" width="250" alt="Metron overview with today's screen time, insights and budget progress">
@@ -18,6 +13,12 @@ Metron is a local-first screen-time tracker for Android. See which apps you use,
 </p>
 
 *Android screenshots with synthetic usage data.*
+
+## Explore your screen time
+
+- **Check today’s usage.** See how much of your daily goal you’ve used. Open an app’s detail view to compare its usage with the budget you set for it.
+- **Spot a change in routine.** Browse your history by app or category, then look at hourly activity when Android provides it. Metron keeps the history it has collected as older Android records expire.
+- **Work with your own data.** Export daily totals as CSV for a spreadsheet, or use a JSON backup to move your history and preferences to another phone.
 
 ## Try it on Android
 
