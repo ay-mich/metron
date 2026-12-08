@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Metron",
+    "slug": "metron",
+    "scheme": "metron",
+    "version": "1.0.0",
+    "platforms": ["android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/metron-icon.png",
+    "updates": {
+      "enabled": false
+    },
+    "android": {
+      "package": "com.kindled.metron",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4EE",
+        "foregroundImage": "./assets/metron-icon.png",
+        "monochromeImage": "./assets/metron-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-sqlite",
+      "./app.plugin.js",
+      "expo-sharing",
+      "expo-background-task",
+      "expo-router"
+    ]
+  }
+}
