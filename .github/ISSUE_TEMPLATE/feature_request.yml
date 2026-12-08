@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement or new local-first capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the use case or friction you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how you envision this working while keeping Metron offline-first and private.
+    validations:
+      required: true

@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, tests, Knip, and npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint:unused
+      - run: npm audit --audit-level=high
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan Git history with Gitleaks
+        env:
+          GITLEAKS_VERSION: '8.30.1'
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --no-banner --log-opts=--all
+
+  android:
+    name: Build Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages for Expo SDK 58
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci --no-audit
+      - name: Generate Android project
+        run: npm run prebuild -- --platform android --clean --no-install
+      - name: Verify release signing, permissions, and package visibility
+        working-directory: android
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/metron-signing.txt"
+          ./gradlew :metron-usage-stats:testDebugUnitTest :app:processReleaseMainManifest :app:signingReport --no-daemon --console=plain | tee "$report"
+          grep -F -x -A 1 'Variant: release' "$report" | grep -F -x 'Config: null'
+          manifest=app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          grep -F 'android:allowBackup="false"' "$manifest"
+          grep -F 'android.permission.PACKAGE_USAGE_STATS' "$manifest"
+          python3 - "$manifest" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          name = '{http://schemas.android.com/apk/res/android}name'
+          queries = ET.parse(sys.argv[1]).findall('./queries/intent')
+          for intent in queries:
+              actions = {entry.get(name) for entry in intent.findall('action')}
+              categories = {entry.get(name) for entry in intent.findall('category')}
+              if 'android.intent.action.MAIN' in actions and 'android.intent.category.LAUNCHER' in categories:
+                  break
+          else:
+              sys.exit('Release manifest is missing launcher-app package visibility.')
+          PY
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_LOCAL_NETWORK|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)"' "$manifest"; then
+            echo 'The release manifest contains a forbidden permission.' >&2
+            exit 1
+          fi
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Verify the APK contains the JavaScript bundle
+        run: unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/index.android.bundle > /dev/null
+      - name: Prepare APK and license files
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p dist/metron-debug
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/metron-debug/metron-debug.apk
+          cp --parents LICENSE THIRD_PARTY_NOTICES.md docs/licenses/expo-mit.txt \
+            modules/metron-usage-stats/LICENSE dist/metron-debug/
+      - name: Upload debug APK
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metron-debug-apk
+          path: dist/metron-debug/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
