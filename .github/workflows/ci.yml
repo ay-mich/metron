@@ -64,22 +64,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Decide whether to build the APK
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          build=true
+          if [[ "$EVENT" == pull_request ]]; then
+            # GitHub checks out the test merge commit. Its first parent is the base.
+            base=HEAD^1
+          else
+            base="$BEFORE"
+          fi
+          if [[ "$EVENT" != workflow_dispatch ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/apk-paths"
+            build=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/licenses/*|LICENSE|THIRD_PARTY_NOTICES.md) ;;
+                docs/*|src/__tests__/*|README.md|CHANGELOG.md|AGENTS.md|CONTRIBUTING.md|SECURITY.md|.github/CODEOWNERS|.github/dependabot.yml) continue ;;
+                src/*.ts|src/*.tsx)
+                  # App code is typechecked and tested on PRs; main packages the new bundle.
+                  [[ "$EVENT" == pull_request ]] && continue ;;
+              esac
+              build=true
+              break
+            done < "$RUNNER_TEMP/apk-paths"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Full Android build required: $build" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.build == 'true'
         with:
           node-version-file: .node-version
           cache: npm
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.scope.outputs.build == 'true'
         with:
           distribution: temurin
           java-version: '17'
       - name: Install Android SDK packages for Expo SDK 58
+        if: steps.scope.outputs.build == 'true'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - run: npm ci --no-audit
+        if: steps.scope.outputs.build == 'true'
       - name: Generate Android project
+        if: steps.scope.outputs.build == 'true'
         run: npm run prebuild -- --platform android --clean --no-install
       - name: Verify release signing, permissions, and package visibility
+        if: steps.scope.outputs.build == 'true'
         working-directory: android
         shell: bash
         run: |
@@ -108,19 +146,21 @@ jobs:
             exit 1
           fi
       - name: Assemble debug APK
+        if: steps.scope.outputs.build == 'true'
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Verify the APK contains the JavaScript bundle
+        if: steps.scope.outputs.build == 'true'
         run: unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/index.android.bundle > /dev/null
       - name: Prepare APK and license files
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: steps.scope.outputs.build == 'true' && github.event_name != 'pull_request'
         run: |
           mkdir -p dist/metron-debug
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/metron-debug/metron-debug.apk
           cp --parents LICENSE THIRD_PARTY_NOTICES.md docs/licenses/expo-mit.txt \
             modules/metron-usage-stats/LICENSE dist/metron-debug/
       - name: Upload debug APK
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: steps.scope.outputs.build == 'true' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: metron-debug-apk
