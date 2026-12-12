@@ -1,10 +1,10 @@
 # Metron
 
-<img src="assets/metron-icon.png" width="128" height="128" alt="Metron app icon">
+[![CI](https://github.com/ay-mich/metron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ay-mich/metron/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
+**Metron** *(Greek μέτρον, "measure" or "proportion")* — named for measuring where your screen time goes and keeping daily app habits in balance.
 
 Where did your screen time go today? Metron shows which Android apps took up the most time and how today compares with your recent habits. Your usage history stays on your phone, and you can get started without an account.
-
-[![CI](https://github.com/ay-mich/metron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ay-mich/metron/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 <p>
   <img src="docs/screenshots/overview.webp" width="250" alt="Metron overview with today's screen time, insights and budget progress">
