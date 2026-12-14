@@ -9,9 +9,7 @@ export function startOfLocalDay(value: Date): Date {
 }
 
 export function addDays(value: Date, days: number): Date {
-  const next = new Date(value);
-  next.setDate(next.getDate() + days);
-  return next;
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate() + days);
 }
 
 export function dateKey(value: Date): string {
@@ -37,17 +35,18 @@ export function isoWeekdayIndex(key: string): number {
 }
 
 export function dateRangeKeys(startDate: string, endDate: string): string[] {
-  if (!isValidDateKey(startDate) || !isValidDateKey(endDate)) {
-    return [];
-  }
-  const start = parseDateKey(startDate);
-  const end = parseDateKey(endDate);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+  if (!isValidDateKey(startDate) || !isValidDateKey(endDate) || startDate > endDate) {
     return [];
   }
   const keys: string[] = [];
-  for (let cursor = start; cursor <= end; cursor = addDays(cursor, 1)) {
-    keys.push(dateKey(cursor));
+  const cursor = new Date(`${startDate}T00:00:00Z`);
+  while (true) {
+    const key = cursor.toISOString().slice(0, 10);
+    keys.push(key);
+    if (key === endDate) {
+      break;
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return keys;
 }

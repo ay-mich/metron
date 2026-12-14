@@ -58,25 +58,23 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
 
   try {
     const today = startOfLocalDay(new Date());
-    const todayKey = dateKey(today);
     const [oldestStored, backfilled] = await Promise.all([
       getOldestUsageDate(), getMetadata('backfilled_schema_version'),
     ]);
     const needsBackfill = forceFull || !oldestStored;
     const needsEventsBackfill = (Number(backfilled) || 0) < SCHEMA_VERSION;
     const windowDays = needsBackfill ? FULL_BACKFILL_DAYS : ANDROID_DAILY_REBUILD_DAYS + 1;
-    const firstDay = addDays(today, -(windowDays - 1));
-    const oldestReliableDaily = addDays(today, -ANDROID_DAILY_REBUILD_DAYS);
-    const oldestUsageEventsDay = addDays(today, -(USAGE_EVENTS_DAYS - 1));
-    const oldestRecentDay = addDays(today, -2);
-    const capturedDates = needsBackfill ? new Set<string>() : await getCapturedDateSet(dateKey(firstDay));
+    const firstOffset = -(windowDays - 1);
+    const firstDayKey = dateKey(addDays(today, firstOffset));
+    const capturedDates = needsBackfill ? new Set<string>() : await getCapturedDateSet(firstDayKey);
     const stagedSnapshots: DaySnapshot[] = [];
 
-    for (let day = firstDay; day <= today; day = addDays(day, 1)) {
+    for (let offset = firstOffset; offset <= 0; offset += 1) {
+      const day = addDays(today, offset);
       const date = dateKey(day);
-      const isToday = date === todayKey;
-      const isRecentEventDay = day >= oldestRecentDay;
-      const isEventsWindowDay = day >= oldestUsageEventsDay;
+      const isToday = offset === 0;
+      const isRecentEventDay = offset >= -2;
+      const isEventsWindowDay = offset >= -(USAGE_EVENTS_DAYS - 1);
 
       if (
         !needsBackfill &&
@@ -90,7 +88,7 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
 
       daysChecked += 1;
       const start = day;
-      const end = isToday ? new Date() : addDays(day, 1);
+      const end = isToday ? new Date() : addDays(today, offset + 1);
 
       let apps = [];
       let hourly = undefined;
@@ -98,7 +96,7 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
       let device = undefined;
       let source: DailyCoverage['source'] = 'android_usage_stats';
 
-      if (day >= oldestUsageEventsDay) {
+      if (isEventsWindowDay) {
         const summary = await MetronUsageStatsModule.getUsageEventsSummaryAsync(
           start.getTime(),
           end.getTime()
@@ -120,7 +118,7 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
       }
 
       if (!hasUsageAccess()) throw new Error('Usage access was revoked during capture.');
-      if (apps.length === 0 && day < oldestReliableDaily) {
+      if (apps.length === 0 && offset < -ANDROID_DAILY_REBUILD_DAYS) {
         continue;
       }
 

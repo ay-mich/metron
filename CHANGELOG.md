@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 
+### Fixed
+- Stepped `addDays`, `dateRangeKeys`, and usage capture backfill loops by calendar days/offsets instead of mutating local-time `Date` timestamps so midnight-DST spring-forward transitions no longer drop the final day or skip Today's capture.
+
 ## [1.0.0] - 2026-12-08
 
 Build this source version using the [Android guide](docs/android.md).
