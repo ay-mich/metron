@@ -31,6 +31,7 @@ describe('time helpers', () => {
       '2026-11-30',
       '2026-12-01',
     ]);
+    assert.deepEqual(dateRangeKeys('9999-12-31', '9999-12-31'), ['9999-12-31']);
     assert.deepEqual(dateRangeKeys('2026-12-02', '2026-12-01'), []);
     assert.deepEqual(dateRangeKeys('2026-02-29', '2026-03-01'), []);
   });

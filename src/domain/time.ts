@@ -42,10 +42,10 @@ export function dateRangeKeys(startDate: string, endDate: string): string[] {
   const cursor = new Date(`${startDate}T00:00:00Z`);
   while (true) {
     const key = cursor.toISOString().slice(0, 10);
-    if (key > endDate) {
+    keys.push(key);
+    if (key === endDate) {
       break;
     }
-    keys.push(key);
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return keys;
