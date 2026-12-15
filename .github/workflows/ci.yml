@@ -128,7 +128,7 @@ jobs:
         shell: bash
         run: |
           report="$RUNNER_TEMP/metron-signing.txt"
-          ./gradlew :metron-usage-stats:testDebugUnitTest :app:processReleaseMainManifest :app:signingReport --no-daemon --console=plain | tee "$report"
+          bash ../.github/scripts/gradle-with-retry.sh :metron-usage-stats:testDebugUnitTest :app:processReleaseMainManifest :app:signingReport --no-daemon --console=plain | tee "$report"
           grep -F -x -A 1 'Variant: release' "$report" | grep -F -x 'Config: null'
           manifest=app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
           grep -F 'android:allowBackup="false"' "$manifest"
@@ -153,7 +153,7 @@ jobs:
           fi
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: bash ../.github/scripts/gradle-with-retry.sh :app:assembleDebug --no-daemon
       - name: Verify the APK contains the JavaScript bundle
         run: unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/index.android.bundle > /dev/null
       - name: Prepare APK and license files

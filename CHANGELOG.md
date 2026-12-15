@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 
 ### Fixed
+- Updated the SVG selector dependency to use the patched `css-what` parser.
+- Retry intermittent Foojay plugin downloads during Android CI and Kotlin analysis.
 - Stepped `addDays`, `dateRangeKeys`, and usage capture backfill loops by calendar days/offsets instead of mutating local-time `Date` timestamps so midnight-DST spring-forward transitions no longer drop the final day or skip Today's capture.
 - Preserved completed `android_usage_events` days when `UsageEvents` returns a partial ring-buffer tail with less foreground duration, decoupled 7-day events backfill checks from `SCHEMA_VERSION` via `EVENTS_CAPTURE_VERSION`, and marked orphaned `running` `refresh_runs` entries as `failed` on the next refresh start.
 
