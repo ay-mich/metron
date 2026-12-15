@@ -674,7 +674,7 @@ export async function getLatestRefreshRuns(limit = 10): Promise<RefreshRun[]> {
   }>(
     `SELECT id, started_at, finished_at, status, days_checked, rows_captured, error_message
      FROM refresh_runs
-     ORDER BY started_at DESC
+     ORDER BY started_at DESC, id DESC
      LIMIT ?`,
     limit
   );

@@ -1,6 +1,5 @@
 import type * as SQLite from 'expo-sqlite';
 import { insertRows, writeDatabase, writeTransaction, type Database } from './client';
-import { SCHEMA_VERSION } from './migrations';
 import { writeMetadata } from './preferences';
 import type { DaySnapshot } from './types';
 
@@ -16,7 +15,8 @@ export function saveDaySnapshots(inputs: readonly DaySnapshot[]): Promise<number
 }
 
 async function writeDaySnapshot(db: Database, input: DaySnapshot): Promise<number> {
-  const hasForeground = input.coverage.totalDurationMs > 0;
+  const incomingDurationMs = Math.max(0, Math.round(input.coverage.totalDurationMs));
+  const hasForeground = incomingDurationMs > 0;
   if (!hasForeground || input.coverage.source !== 'android_usage_events') {
     const previous = await db.getFirstAsync<{
       source: string | null;
@@ -42,6 +42,23 @@ async function writeDaySnapshot(db: Database, input: DaySnapshot): Promise<numbe
     );
     if (previous?.source === 'android_usage_events' || previous?.has_detail) return 0;
     if (!hasForeground && (previous?.has_usage || previous?.has_device)) return 0;
+  } else {
+    const previous = await db.getFirstAsync<{
+      status: string;
+      source: string;
+      total_duration_ms: number;
+    }>(
+      'SELECT status, source, total_duration_ms FROM daily_coverage WHERE date = ?',
+      input.date
+    );
+    // Preserve completed event days when Android's ring buffer only retains a partial tail.
+    if (
+      previous?.status === 'captured' &&
+      previous.source === 'android_usage_events' &&
+      incomingDurationMs < previous.total_duration_ms
+    ) {
+      return 0;
+    }
   }
 
   const now = Date.now();
@@ -183,27 +200,41 @@ async function writeDaySnapshot(db: Database, input: DaySnapshot): Promise<numbe
   return input.apps.length;
 }
 
-export async function createRefreshRun(startedAt = Date.now()): Promise<number> {
-  const result = await writeDatabase((db) => db.runAsync(
-    `INSERT INTO refresh_runs (started_at, status)
-     VALUES (?, ?)`,
-    startedAt,
-    'running'
-  ));
-  return result.lastInsertRowId;
+export function createRefreshRun(startedAt = Date.now()): Promise<number> {
+  return writeTransaction(async (db) => {
+    await db.runAsync(
+      `UPDATE refresh_runs
+       SET status = 'failed',
+           finished_at = COALESCE(finished_at, ?),
+           error_message = COALESCE(error_message, ?)
+       WHERE status = 'running'`,
+      startedAt,
+      'Interrupted before completion.'
+    );
+    const result = await db.runAsync(
+      `INSERT INTO refresh_runs (started_at, status)
+       VALUES (?, ?)`,
+      startedAt,
+      'running'
+    );
+    return result.lastInsertRowId;
+  });
 }
 
 export function commitSuccessfulRefresh(
   id: number,
   daysChecked: number,
   rowsCaptured: number,
-  stagedSnapshots: readonly DaySnapshot[]
+  stagedSnapshots: readonly DaySnapshot[],
+  eventsCaptureVersion?: number
 ): Promise<void> {
   return writeTransaction(async (db) => {
     let totalRows = rowsCaptured;
     for (const snapshot of stagedSnapshots) totalRows += await writeDaySnapshot(db, snapshot);
     await writeMetadata(db, 'last_refresh_at', String(Date.now()));
-    await writeMetadata(db, 'backfilled_schema_version', String(SCHEMA_VERSION));
+    if (eventsCaptureVersion != null) {
+      await writeMetadata(db, 'events_capture_version', String(eventsCaptureVersion));
+    }
     await finishRefreshRun(db, id, 'success', daysChecked, totalRows, null);
   });
 }

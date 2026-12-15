@@ -1,5 +1,4 @@
 export { initDatabase } from './client';
-export { SCHEMA_VERSION } from './migrations';
 export {
   saveDaySnapshots,
   createRefreshRun,
