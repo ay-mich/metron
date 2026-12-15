@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Updated the SVG selector dependency to use the patched `css-what` parser.
-- Retry intermittent Foojay plugin downloads during Android CI and Kotlin analysis.
+- Use the installed JDK in Android CI and Kotlin analysis to avoid intermittent Foojay plugin download failures.
 - Stepped `addDays`, `dateRangeKeys`, and usage capture backfill loops by calendar days/offsets instead of mutating local-time `Date` timestamps so midnight-DST spring-forward transitions no longer drop the final day or skip Today's capture.
 - Preserved completed `android_usage_events` days when `UsageEvents` returns a partial ring-buffer tail with less foreground duration, decoupled 7-day events backfill checks from `SCHEMA_VERSION` via `EVENTS_CAPTURE_VERSION`, and marked orphaned `running` `refresh_runs` entries as `failed` on the next refresh start.
 
