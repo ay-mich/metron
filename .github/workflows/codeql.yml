@@ -55,6 +55,7 @@ jobs:
             'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
           npm ci --no-audit
           npm run prebuild -- --platform android --clean --no-install
+          node .github/scripts/use-installed-jdk.mjs
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
@@ -62,7 +63,7 @@ jobs:
       - name: Compile the native usage module
         if: matrix.mode == 'manual'
         working-directory: android
-        run: bash ../.github/scripts/gradle-with-retry.sh :metron-usage-stats:compileDebugKotlin --no-daemon --no-build-cache
+        run: ./gradlew :metron-usage-stats:compileDebugKotlin --no-daemon --no-build-cache
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
