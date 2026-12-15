@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { aggregateHourlyTotals, aggregateMonthlyTotals, computeTimeBlockHeatmap } from '../domain/analytics';
 import { backupDateRange, type BackupPayload } from '../domain/backupFormat';
 import { CSV_HEADER_LINE, formatCsvRow, toCsv } from '../domain/csvFormat';
+import { addDays, dateKey, startOfLocalDay } from '../domain/time';
 
 test('SQLite migrations, snapshot batches, history, and portable backups', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'metron-storage-'));
@@ -210,11 +211,16 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
     version: 4,
     apps: [{ package_name: apps[0].packageName, icon_uri: 'file:///sample-device/icon.png' }],
     daily_usage: [{ date, package_name: apps[0].packageName, duration_ms: 540_000 }],
-    metadata: [{ key: 'backfilled_schema_version', value: '7' }, { key: 'theme_mode', value: 'dark' }],
+    metadata: [
+      { key: 'backfilled_schema_version', value: '7' },
+      { key: 'events_capture_version', value: '99' },
+      { key: 'theme_mode', value: 'dark' },
+    ],
   });
   assert.equal((await storage.getAppUsageRowsBetween(apps[0].packageName, date, date))[0].quickSessions, 5);
   assert.equal((await storage.getAppMeta(apps[0].packageName))?.iconUri, null);
   assert.equal(await storage.getMetadata('backfilled_schema_version'), null);
+  assert.equal(await storage.getMetadata('events_capture_version'), null);
   assert.equal(await storage.getThemeMode(), 'dark');
   await assert.rejects(storage.restoreDatabaseFromBackup({
     version: 7, apps: [{ package_name: 'demo.invalid' }],
@@ -273,6 +279,8 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
   let usageAccess = false;
   let rebuildReads = 0;
   let rebuilding = false;
+  let eventApps: typeof apps = [];
+  const eventQueryDates: string[] = [];
   fakeNative.exports = {
     hasUsageAccess: () => usageAccess,
     getUsageStatsAsync: async () => {
@@ -280,9 +288,12 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
       if (++rebuildReads === 2) throw new Error('Android capture interrupted');
       return [apps[0]];
     },
-    getUsageEventsSummaryAsync: async () => ({
-      apps: [], hourly: [], transitions: [], device: { screenOpenCount: 0, unlockCount: 0 },
-    }),
+    getUsageEventsSummaryAsync: async (startMs: number) => {
+      eventQueryDates.push(dateKey(new Date(startMs)));
+      return {
+        apps: eventApps, hourly: [], transitions: [], device: { screenOpenCount: 0, unlockCount: 0 },
+      };
+    },
   };
   fakeNative.loaded = true;
   require.cache[nativePath] = fakeNative;
@@ -312,4 +323,155 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
   assert.equal(await storage.getStoredDayCount(), savedDays);
   assert.equal((await storage.getUsageRowsBetween(date, date)).length, apps.length);
   assert.equal((await storage.getLatestRefreshRuns())[0].status, 'failed');
+
+  // Guard completed android_usage_events days against partial ring-buffer truncation.
+  const completedDay = '2026-12-10';
+  assert.equal(await storage.saveDaySnapshots([{
+    ...snapshot,
+    date: completedDay,
+    coverage: { ...snapshot.coverage, date: completedDay },
+  }]), apps.length);
+  assert.equal(await storage.saveDaySnapshots([{
+    date: completedDay,
+    apps: [{ ...apps[0], durationMs: 600_000 }],
+    hourly: [{ packageName: apps[0].packageName, hour: 23, durationMs: 600_000, openCount: 1 }],
+    transitions: [],
+    device: { screenOpenCount: 1, unlockCount: 1, appSwitchCount: 0 },
+    coverage: {
+      date: completedDay, status: 'captured', source: 'android_usage_events',
+      rowCount: 1, totalDurationMs: 600_000, refreshedAt: Date.now(),
+    },
+  }]), 0);
+  assert.equal((await storage.getUsageRowsBetween(completedDay, completedDay)).length, apps.length);
+  assert.equal((await storage.getHourlyRowsBetween(completedDay, completedDay)).length, 720);
+  assert.equal((await storage.getTransitionsBetween(completedDay, completedDay)).length, 160);
+  assert.equal((await storage.getCoverageBetween(completedDay, completedDay))[0].totalDurationMs, 48_000_000);
+  // Equal-or-greater duration updates and stats-to-events upgrades remain allowed.
+  assert.equal(await storage.saveDaySnapshots([{
+    ...snapshot,
+    date: completedDay,
+    coverage: { ...snapshot.coverage, date: completedDay },
+  }]), apps.length);
+  const statsUpgradeDay = '2026-12-11';
+  assert.equal(await storage.saveDaySnapshots([{
+    date: statsUpgradeDay,
+    apps: [{ ...apps[0], durationMs: 1_200_000 }],
+    coverage: {
+      date: statsUpgradeDay, status: 'captured', source: 'android_usage_stats',
+      rowCount: 1, totalDurationMs: 1_200_000, refreshedAt: Date.now(),
+    },
+  }]), 1);
+  assert.equal(await storage.saveDaySnapshots([{
+    date: statsUpgradeDay,
+    apps: [{ ...apps[0], durationMs: 900_000 }],
+    coverage: {
+      date: statsUpgradeDay, status: 'captured', source: 'android_usage_events',
+      rowCount: 1, totalDurationMs: 900_000, refreshedAt: Date.now(),
+    },
+  }]), 1);
+  assert.equal((await storage.getCoverageBetween(statsUpgradeDay, statsUpgradeDay))[0].source, 'android_usage_events');
+
+  // 'partial' Today snapshots continue updating freely regardless of duration changes.
+  const partialToday = '2026-12-12';
+  assert.equal(await storage.saveDaySnapshots([{
+    date: partialToday,
+    apps: [{ ...apps[0], durationMs: 1_200_000 }],
+    coverage: {
+      date: partialToday, status: 'partial', source: 'android_usage_events',
+      rowCount: 1, totalDurationMs: 1_200_000, refreshedAt: Date.now(),
+    },
+  }]), 1);
+  assert.equal(await storage.saveDaySnapshots([{
+    date: partialToday,
+    apps: [{ ...apps[0], durationMs: 900_000 }, { ...apps[1], durationMs: 0 }],
+    coverage: {
+      date: partialToday, status: 'partial', source: 'android_usage_events',
+      rowCount: 2, totalDurationMs: 900_000, refreshedAt: Date.now(),
+    },
+  }]), 2);
+  assert.equal(await storage.saveDaySnapshots([{
+    date: partialToday,
+    apps: [{ ...apps[0], durationMs: 2_400_000 }],
+    coverage: {
+      date: partialToday, status: 'captured', source: 'android_usage_events',
+      rowCount: 1, totalDurationMs: 2_400_000, refreshedAt: Date.now(),
+    },
+  }]), 1);
+  assert.equal((await storage.getCoverageBetween(partialToday, partialToday))[0].status, 'captured');
+  assert.equal(await storage.saveDaySnapshots([{
+    date: partialToday,
+    apps: [{ ...apps[0], durationMs: 600_000 }],
+    coverage: {
+      date: partialToday, status: 'captured', source: 'android_usage_events',
+      rowCount: 1, totalDurationMs: 600_000, refreshedAt: Date.now(),
+    },
+  }]), 0);
+  assert.equal((await storage.getCoverageBetween(partialToday, partialToday))[0].totalDurationMs, 2_400_000);
+
+  // Stale 'running' refresh_runs rows are marked 'failed' when the next refresh starts.
+  const orphanStartedAt = Date.now() + 10_000;
+  const nextStartedAt = orphanStartedAt + 5_000;
+  const orphanRunId = await storage.createRefreshRun(orphanStartedAt);
+  const nextRunId = await storage.createRefreshRun(nextStartedAt);
+  const reconciledRuns = await storage.getLatestRefreshRuns(5);
+  assert.equal(reconciledRuns[0].id, nextRunId);
+  assert.equal(reconciledRuns[0].status, 'running');
+  assert.equal(reconciledRuns[1].id, orphanRunId);
+  assert.equal(reconciledRuns[1].status, 'failed');
+  assert.equal(reconciledRuns[1].finishedAt, nextStartedAt);
+  assert.equal(reconciledRuns[1].errorMessage, 'Interrupted before completion.');
+  await storage.commitSuccessfulRefresh(nextRunId, 0, 0, []);
+
+  // EVENTS_CAPTURE_VERSION decouples 7-day events backfill from SCHEMA_VERSION.
+  t.after(() => t.mock.timers.reset());
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 25, 12, 0, 0).getTime() });
+  rebuilding = false;
+  eventApps = [{ ...apps[0], durationMs: 600_000 }];
+  const mockToday = startOfLocalDay(new Date());
+  const windowSnapshots = Array.from({ length: usage.ANDROID_DAILY_REBUILD_DAYS + 1 }, (_, i) => {
+    const offset = i - usage.ANDROID_DAILY_REBUILD_DAYS;
+    const dayKey = dateKey(addDays(mockToday, offset));
+    const isTruncatedTarget = offset === -5;
+    return {
+      date: dayKey,
+      apps: isTruncatedTarget ? apps : [{ ...apps[0], durationMs: 1_200_000 }],
+      coverage: {
+        date: dayKey,
+        status: offset === 0 ? 'partial' as const : 'captured' as const,
+        source: 'android_usage_events' as const,
+        rowCount: isTruncatedTarget ? apps.length : 1,
+        totalDurationMs: isTruncatedTarget ? 48_000_000 : 1_200_000,
+        refreshedAt: Date.now(),
+      },
+    };
+  });
+  await storage.saveDaySnapshots(windowSnapshots);
+
+  // Even when legacy backfilled_schema_version is stale, a matching events_capture_version skips -6..-3.
+  const recordedVersion = await storage.getMetadata('events_capture_version');
+  assert.ok(recordedVersion != null && Number(recordedVersion) >= 1);
+  fixture.prepare(
+    `INSERT INTO metadata (key, value) VALUES ('backfilled_schema_version', '1')
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  ).run();
+  eventQueryDates.length = 0;
+  await usage.refreshUsageData();
+  assert.deepEqual(
+    eventQueryDates,
+    [-2, -1, 0].map((offset) => dateKey(addDays(mockToday, offset)))
+  );
+
+  // Lowering events_capture_version (equivalent to bumping EVENTS_CAPTURE_VERSION) triggers 7-day backfill,
+  // while the truncation guard still preserves completed day -5.
+  fixture.prepare("UPDATE metadata SET value = '0' WHERE key = 'events_capture_version'").run();
+  eventQueryDates.length = 0;
+  await usage.refreshUsageData();
+  assert.deepEqual(
+    eventQueryDates,
+    [-6, -5, -4, -3, -2, -1, 0].map((offset) => dateKey(addDays(mockToday, offset)))
+  );
+  assert.equal(await storage.getMetadata('events_capture_version'), recordedVersion);
+  const preservedDayKey = dateKey(addDays(mockToday, -5));
+  assert.equal((await storage.getCoverageBetween(preservedDayKey, preservedDayKey))[0].totalDurationMs, 48_000_000);
+  assert.equal((await storage.getUsageRowsBetween(preservedDayKey, preservedDayKey)).length, apps.length);
 });

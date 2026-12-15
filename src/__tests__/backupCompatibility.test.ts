@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, it, type TestContext } from 'node:test';
 import { validateBackup, type BackupPayload } from '../domain/backupFormat';
+import { SCHEMA_VERSION } from '../db/migrations';
 
 const MIN = 60_000;
 const FIXTURE_PATH = join(__dirname, 'fixtures', 'backup-v1.0.0.json');
@@ -96,7 +97,7 @@ describe('v1.0.0 backup compatibility and restore', () => {
     await db.initDatabase();
 
     const rawFixture = loadFrozenV1Fixture();
-    const validated: BackupPayload = validateBackup(rawFixture, db.SCHEMA_VERSION);
+    const validated: BackupPayload = validateBackup(rawFixture, SCHEMA_VERSION);
     assert.equal(validated.version, 8);
     assert.equal(validated.apps.length, 5);
     assert.equal(validated.daily_usage.length, 17);
@@ -226,7 +227,7 @@ describe('v1.0.0 backup compatibility and restore', () => {
       ],
     };
 
-    const validated = validateBackup(minimalBackup, db.SCHEMA_VERSION);
+    const validated = validateBackup(minimalBackup, SCHEMA_VERSION);
     assert.equal(validated.version, 1);
     assert.deepEqual(validated.hourly_usage, []);
     assert.deepEqual(validated.daily_device_usage, []);

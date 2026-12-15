@@ -10,7 +10,6 @@ import {
   resetLocalData,
   restoreDatabaseFromBackup,
   saveDaySnapshots,
-  SCHEMA_VERSION,
   type DaySnapshot,
 } from '../db';
 import { addDays, dateKey, startOfLocalDay } from '../domain/time';
@@ -19,6 +18,8 @@ import type { DailyCoverage } from '../domain/types';
 const FULL_BACKFILL_DAYS = 60;
 export const ANDROID_DAILY_REBUILD_DAYS = 10;
 const USAGE_EVENTS_DAYS = 7;
+// Bump independently of SCHEMA_VERSION when native UsageEvents aggregation changes.
+const EVENTS_CAPTURE_VERSION = 1;
 
 let queuedUsageWork = Promise.resolve();
 let pendingRefresh: Promise<void> | null = null;
@@ -58,11 +59,11 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
 
   try {
     const today = startOfLocalDay(new Date());
-    const [oldestStored, backfilled] = await Promise.all([
-      getOldestUsageDate(), getMetadata('backfilled_schema_version'),
+    const [oldestStored, capturedEventsVersion] = await Promise.all([
+      getOldestUsageDate(), getMetadata('events_capture_version'),
     ]);
     const needsBackfill = forceFull || !oldestStored;
-    const needsEventsBackfill = (Number(backfilled) || 0) < SCHEMA_VERSION;
+    const needsEventsBackfill = (Number(capturedEventsVersion) || 0) < EVENTS_CAPTURE_VERSION;
     const windowDays = needsBackfill ? FULL_BACKFILL_DAYS : ANDROID_DAILY_REBUILD_DAYS + 1;
     const firstOffset = -(windowDays - 1);
     const firstDayKey = dateKey(addDays(today, firstOffset));
@@ -146,7 +147,13 @@ async function captureUsageData(forceFull: boolean): Promise<void> {
     if (forceFull && !stagedSnapshots.some((snapshot) => snapshot.apps.length > 0)) {
       throw new Error('Android returned no usage history. Saved history was kept.');
     }
-    await commitSuccessfulRefresh(refreshRunId, daysChecked, rowsCaptured, stagedSnapshots);
+    await commitSuccessfulRefresh(
+      refreshRunId,
+      daysChecked,
+      rowsCaptured,
+      stagedSnapshots,
+      EVENTS_CAPTURE_VERSION
+    );
   } catch (error) {
     await failRefreshRun(
       refreshRunId,
