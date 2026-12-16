@@ -25,3 +25,11 @@ npm audit --audit-level=high
 For a change to native code, permissions, or application configuration, also build and install the APK. Exercise the relevant behavior on a device or emulator and include the results in your pull request.
 
 Submit only material you have the right to contribute. Contributions are provided under the [project license](LICENSE) unless you explicitly indicate otherwise. Keep applicable license and attribution notices with third-party material. [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+### Android CI
+
+Pull requests touching native code, dependencies, build inputs or unknown paths
+build an ARM64 debug APK and run Kotlin CodeQL. TypeScript-only app changes
+verify the Android JavaScript bundle. All PRs run tests, secret scanning and
+JavaScript and Actions analysis. App builds on main and manual CI runs produce
+the full multi-architecture APK. Kotlin analysis also runs on main and weekly.
