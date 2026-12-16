@@ -31,36 +31,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
-        run: |
-          bundle=false
-          build=true
-          if [[ "$EVENT" == pull_request ]]; then
-            # GitHub checks out the test merge commit. Its first parent is the base.
-            base=HEAD^1
-          else
-            base="$BEFORE"
-          fi
-          if [[ "$EVENT" != workflow_dispatch ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/apk-paths"
-            build=false
-            while IFS= read -r -d '' path; do
-              case "$path" in
-                docs/licenses/*|LICENSE|THIRD_PARTY_NOTICES.md) ;;
-                docs/*|src/__tests__/*|README.md|CHANGELOG.md|AGENTS.md|CONTRIBUTING.md|SECURITY.md|.github/CODEOWNERS|.github/dependabot.yml) continue ;;
-                src/*.ts|src/*.tsx)
-                  # App code is typechecked and tested on PRs; main packages the new bundle.
-                  if [[ "$EVENT" == pull_request ]]; then
-                    bundle=true
-                    continue
-                  fi ;;
-              esac
-              build=true
-              break
-            done < "$RUNNER_TEMP/apk-paths"
-          fi
-          echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "Full Android build required: $build" >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/android-scope.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -125,12 +96,16 @@ jobs:
         run: npm run prebuild -- --platform android --clean --no-install
       - name: Use the installed JDK for the React Native Gradle plugin
         run: node .github/scripts/use-installed-jdk.mjs
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Verify release signing, permissions, and package visibility
         working-directory: android
         shell: bash
         run: |
           report="$RUNNER_TEMP/metron-signing.txt"
-          ./gradlew :metron-usage-stats:testDebugUnitTest :app:processReleaseMainManifest :app:signingReport --no-daemon --console=plain | tee "$report"
+          ./gradlew :metron-usage-stats:testDebugUnitTest :app:processReleaseMainManifest :app:signingReport --build-cache --console=plain | tee "$report"
           grep -F -x -A 1 'Variant: release' "$report" | grep -F -x 'Config: null'
           manifest=app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
           grep -F 'android:allowBackup="false"' "$manifest"
@@ -155,7 +130,15 @@ jobs:
           fi
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug --no-daemon
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # PRs never distribute an APK. Only compile one native target for verification.
+          args=()
+          if [[ "$EVENT" == pull_request ]]; then
+            args+=("-PreactNativeArchitectures=arm64-v8a")
+          fi
+          ./gradlew :app:assembleDebug --build-cache "${args[@]}"
       - name: Verify the APK contains the JavaScript bundle
         run: unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/index.android.bundle > /dev/null
       - name: Prepare APK and license files
