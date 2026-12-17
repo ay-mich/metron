@@ -262,12 +262,17 @@ export function computeWeeklyRollups(
   return weekly;
 }
 
-export function computeTimeBlockHeatmap(hourlyRows: HourlyUsageRow[]): HeatmapRow[] {
+export function computeTimeBlockHeatmap(
+  hourlyRows: HourlyUsageRow[],
+  excludeDate?: string
+): HeatmapRow[] {
   const blockTotals = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
   const blockDaySets = Array.from({ length: 7 }, () => new Set<string>());
 
   for (const h of hourlyRows) {
     if (!isRowIncluded(h)) continue;
+    if (excludeDate && h.date === excludeDate) continue;
+    if (h.hour < 0 || h.hour > 23) continue;
     const wd = isoWeekdayIndex(h.date);
     blockDaySets[wd].add(h.date);
     const blockIdx =

@@ -235,6 +235,16 @@ describe('Aggregations, Heatmap & Insights', () => {
     ];
     const hm = computeTimeBlockHeatmap(rows);
     assert.deepEqual(hm[0].blocks, [10 * MIN, 20 * MIN, 30 * MIN, 20 * MIN]);
+
+    // Excludes incomplete Today from weekday denominators and ignores out-of-range hours.
+    const dilutedRows: HourlyUsageRow[] = [
+      ...rows,
+      makeHourlyRow({ date: '2026-11-30', hour: 8, durationMs: 2 * MIN }), // Incomplete Monday (Today)
+      makeHourlyRow({ date: '2026-11-23', hour: 25, durationMs: 60 * MIN }),
+      makeHourlyRow({ date: '2026-11-23', hour: -1, durationMs: 60 * MIN }),
+    ];
+    const filteredHm = computeTimeBlockHeatmap(dilutedRows, '2026-11-30');
+    assert.deepEqual(filteredHm[0].blocks, [10 * MIN, 20 * MIN, 30 * MIN, 20 * MIN]);
   });
 
   it('generates peak window, most checked, and under-goal streak insights', () => {

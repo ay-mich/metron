@@ -270,9 +270,12 @@ export async function getAggregatedHourlyBetween(
 
 export async function getTimeBlockHeatmapBetween(
   startDate: string,
-  endDate: string
+  endDate: string,
+  excludeDate?: string
 ): Promise<HeatmapRow[]> {
   const db = await getDatabase();
+  const excludeClause = excludeDate ? 'AND hourly_usage.date != ?' : '';
+  const excludeBinding = excludeDate ? [excludeDate] : [];
   const rows = await db.getAllAsync<{
     weekday: number;
     day_count: number;
@@ -285,6 +288,8 @@ export async function getTimeBlockHeatmapBetween(
        SELECT DISTINCT package_name, LOWER(package_name) AS normalized
        FROM hourly_usage
        WHERE date >= ? AND date <= ?
+         AND hour BETWEEN 0 AND 23
+         ${excludeClause}
      ), included_packages AS (
        SELECT range_packages.package_name
        FROM range_packages
@@ -303,8 +308,10 @@ export async function getTimeBlockHeatmapBetween(
      JOIN hourly_usage USING (package_name)
      WHERE hourly_usage.date >= ? AND hourly_usage.date <= ?
        AND hourly_usage.date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+       AND hourly_usage.hour BETWEEN 0 AND 23
+       ${excludeClause}
      GROUP BY weekday`,
-    [startDate, endDate, ...PACKAGE_FILTER_SQL.bindings, startDate, endDate]
+    [startDate, endDate, ...excludeBinding, ...PACKAGE_FILTER_SQL.bindings, startDate, endDate, ...excludeBinding]
   );
 
   const byWeekday = new Map(rows.map((r) => [r.weekday, r]));
@@ -709,22 +716,28 @@ export async function getWatchlistRows(todayDate: string): Promise<
     daily_limit_minutes: number;
     today_duration_ms: number;
   }>(
-    `SELECT
+    `WITH budgeted_packages AS (
+       SELECT package_name, LOWER(package_name) AS normalized
+       FROM app_preferences
+       WHERE daily_limit_minutes IS NOT NULL
+         AND daily_limit_minutes > 0
+     )
+     SELECT
        app_preferences.package_name,
        COALESCE(apps.app_name, app_preferences.package_name) AS app_name,
        apps.icon_uri,
        COALESCE(app_preferences.custom_category, apps.category, 'Other') AS category,
        app_preferences.daily_limit_minutes,
        COALESCE(daily_usage.duration_ms, 0) AS today_duration_ms
-     FROM app_preferences
-     LEFT JOIN apps ON apps.package_name = app_preferences.package_name
+     FROM budgeted_packages
+     JOIN app_preferences USING (package_name)
+     LEFT JOIN apps USING (package_name)
      LEFT JOIN daily_usage
        ON daily_usage.package_name = app_preferences.package_name
       AND daily_usage.date = ?
-     WHERE app_preferences.daily_limit_minutes IS NOT NULL
-       AND app_preferences.daily_limit_minutes > 0
+     WHERE ${includedPackageExprSql()}
      ORDER BY today_duration_ms DESC`,
-    todayDate
+    [todayDate, ...PACKAGE_FILTER_SQL.bindings]
   );
 
   return rows.map((r) => ({
