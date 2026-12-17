@@ -475,6 +475,44 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
   assert.equal((await storage.getCoverageBetween(preservedDayKey, preservedDayKey))[0].totalDurationMs, 48_000_000);
   assert.equal((await storage.getUsageRowsBetween(preservedDayKey, preservedDayKey)).length, apps.length);
 
+  // Merge-restoring app_preferences preserves omitted columns while clearing explicit JSON nulls.
+  const mergePkg = apps[1].packageName;
+  const newPrefPkg = apps[2].packageName;
+  await storage.setAppIncluded(mergePkg, false);
+  await storage.setAppCustomCategory(mergePkg, 'News');
+  await storage.setAppDailyLimit(mergePkg, 45);
+  await storage.restoreDatabaseFromBackup({
+    version: 8,
+    apps: [
+      { package_name: mergePkg, app_name: apps[1].appName, category: 'Other' },
+      { package_name: newPrefPkg, app_name: apps[2].appName, category: 'Other' },
+    ],
+    daily_usage: [],
+    app_preferences: [
+      { package_name: mergePkg, included: 1 },
+      { package_name: newPrefPkg, included: 0 },
+    ],
+  });
+  const afterOmittedRestore = await storage.getAppMeta(mergePkg);
+  assert.equal(afterOmittedRestore?.preferenceIncluded, true);
+  assert.equal(afterOmittedRestore?.customCategory, 'News');
+  assert.equal(afterOmittedRestore?.dailyLimitMinutes, 45);
+  const newPrefMeta = await storage.getAppMeta(newPrefPkg);
+  assert.equal(newPrefMeta?.preferenceIncluded, false);
+  assert.equal(newPrefMeta?.customCategory, null);
+  assert.equal(newPrefMeta?.dailyLimitMinutes, null);
+
+  await storage.restoreDatabaseFromBackup({
+    version: 8,
+    apps: [{ package_name: mergePkg, app_name: apps[1].appName, category: 'Other' }],
+    daily_usage: [],
+    app_preferences: [{ package_name: mergePkg, daily_limit_minutes: null }],
+  });
+  const afterExplicitNullRestore = await storage.getAppMeta(mergePkg);
+  assert.equal(afterExplicitNullRestore?.preferenceIncluded, true);
+  assert.equal(afterExplicitNullRestore?.customCategory, 'News');
+  assert.equal(afterExplicitNullRestore?.dailyLimitMinutes, null);
+
   // getTimeBlockHeatmapBetween excludes incomplete Today when asked and filters hour BETWEEN 0 AND 23.
   const hmPastDate = '2026-11-23'; // Monday
   const hmTodayDate = '2026-11-30'; // Next Monday (incomplete Today)

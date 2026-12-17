@@ -98,14 +98,13 @@ export async function restoreDatabaseFromBackup(input: unknown): Promise<{
   const payload = validateBackup(input, SCHEMA_VERSION);
   const now = Date.now();
   const apps = payload.apps.map((app) => ({ app_name: app.package_name, ...app }));
-  // Preserve explicit nulls when a preference was cleared in the exported database.
-  const preferenceDefaults = { included: null, custom_category: null, daily_limit_minutes: null, updated_at: now };
   await writeTransaction(async (db) => {
     await restoreRows(db, 'apps', ['package_name'], apps, { last_seen_at: now });
     await restoreRows(db, 'daily_usage', ['date', 'package_name'], payload.daily_usage);
     await restoreRows(db, 'hourly_usage', ['date', 'hour', 'package_name'], payload.hourly_usage);
     await restoreRows(db, 'daily_device_usage', ['date'], payload.daily_device_usage);
-    await restoreRows(db, 'app_preferences', ['package_name'], payload.app_preferences, preferenceDefaults);
+    // Only default updated_at so omitted preference keys preserve existing values while explicit JSON nulls clear them.
+    await restoreRows(db, 'app_preferences', ['package_name'], payload.app_preferences, { updated_at: now });
     await restoreRows(db, 'daily_coverage', ['date'], payload.daily_coverage, {
       status: 'stored', source: 'sqlite_history',
     });
