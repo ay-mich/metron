@@ -474,4 +474,46 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
   const preservedDayKey = dateKey(addDays(mockToday, -5));
   assert.equal((await storage.getCoverageBetween(preservedDayKey, preservedDayKey))[0].totalDurationMs, 48_000_000);
   assert.equal((await storage.getUsageRowsBetween(preservedDayKey, preservedDayKey)).length, apps.length);
+
+  // getTimeBlockHeatmapBetween excludes incomplete Today when asked and filters hour BETWEEN 0 AND 23.
+  const hmPastDate = '2026-11-23'; // Monday
+  const hmTodayDate = '2026-11-30'; // Next Monday (incomplete Today)
+  const hmPkg = apps[1].packageName;
+  fixture.prepare(
+    `INSERT INTO hourly_usage (date, hour, package_name, duration_ms, open_count)
+     VALUES (?, 9, ?, ?, 1), (?, 25, ?, ?, 1), (?, -1, ?, ?, 1), (?, 9, ?, ?, 1)`
+  ).run(hmPastDate, hmPkg, 20 * 60_000, hmPastDate, hmPkg, 90 * 60_000, hmPastDate, hmPkg, 90 * 60_000, hmTodayDate, hmPkg, 2 * 60_000);
+  const hmWithoutToday = await storage.getTimeBlockHeatmapBetween(hmPastDate, hmTodayDate, hmTodayDate);
+  assert.equal(hmWithoutToday[0].blocks[0], 20 * 60_000);
+  assert.equal(hmWithoutToday[0].blocks[3], 0);
+  const hmWithToday = await storage.getTimeBlockHeatmapBetween(hmTodayDate, hmTodayDate);
+  assert.equal(hmWithToday[0].blocks[0], 2 * 60_000);
+
+  // getWatchlistRows omits excluded apps (included = 0 or default-excluded) while preserving stored limits.
+  const includedBudgetPkg = apps[1].packageName;
+  const userExcludedBudgetPkg = apps[2].packageName;
+  const systemExcludedBudgetPkg = 'com.android.systemui';
+  const nonLaunchableBudgetPkg = 'com.vendor.hidden.service';
+  fixture.prepare(
+    `INSERT OR IGNORE INTO apps (package_name, app_name, is_system, is_launchable, category, last_seen_at)
+     VALUES (?, 'Hidden Service', 1, 0, 'Utilities', ?)`
+  ).run(nonLaunchableBudgetPkg, Date.now());
+  await storage.setAppIncluded(includedBudgetPkg, true);
+  await storage.setAppDailyLimit(includedBudgetPkg, 45);
+  await storage.setAppIncluded(userExcludedBudgetPkg, false);
+  await storage.setAppDailyLimit(userExcludedBudgetPkg, 30);
+  await storage.setAppDailyLimit(systemExcludedBudgetPkg, 20);
+  await storage.setAppDailyLimit(nonLaunchableBudgetPkg, 25);
+  fixture.prepare('UPDATE app_preferences SET included = NULL WHERE package_name = ?').run(systemExcludedBudgetPkg);
+  const watchlist = await storage.getWatchlistRows(date);
+  assert.ok(watchlist.some((w) => w.packageName === includedBudgetPkg));
+  assert.ok(!watchlist.some((w) => w.packageName === userExcludedBudgetPkg));
+  assert.ok(!watchlist.some((w) => w.packageName === systemExcludedBudgetPkg));
+  assert.ok(!watchlist.some((w) => w.packageName === nonLaunchableBudgetPkg));
+  assert.equal((await storage.getAppMeta(userExcludedBudgetPkg))?.dailyLimitMinutes, 30);
+  assert.equal((await storage.getAppMeta(nonLaunchableBudgetPkg))?.dailyLimitMinutes, 25);
+  assert.equal(
+    (fixture.prepare('SELECT daily_limit_minutes FROM app_preferences WHERE package_name = ?').get(systemExcludedBudgetPkg) as { daily_limit_minutes: number }).daily_limit_minutes,
+    20
+  );
 });

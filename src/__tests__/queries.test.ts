@@ -187,4 +187,57 @@ test('query service loaders compute overview, day detail, app detail, history, a
   assert.equal(capturedHealth.length, 13);
   assert.equal(capturedHealth[0].rowCount, 2);
   assert.equal(capturedHealth[0].totalDurationMs, 60 * MIN);
+
+  // Multi-day History heatmap excludes incomplete Today (2026-12-08 is Tuesday = weekday 1),
+  // matching weekdayProfile, while single-day Today range includes it.
+  const todayKey = dateKey(today);
+  const prevTuesdayKey = dateKey(addDays(today, -7));
+  await db.saveDaySnapshots([{
+    date: todayKey,
+    apps: [{
+      packageName: 'com.whatsapp',
+      appName: 'WhatsApp',
+      isSystemApp: false,
+      isLaunchable: true,
+      category: 'Social',
+      iconUri: null,
+      durationMs: 4 * MIN,
+      openCount: 1,
+      lastUsedAt: now.getTime(),
+    }],
+    hourly: [{ hour: 9, packageName: 'com.whatsapp', durationMs: 4 * MIN, openCount: 1 }],
+    coverage: {
+      date: todayKey,
+      status: 'partial',
+      source: 'android_usage_events',
+      rowCount: 1,
+      totalDurationMs: 4 * MIN,
+      refreshedAt: now.getTime(),
+    },
+  }]);
+  const multiDayWithToday = await queries.loadHistoryRange(prevTuesdayKey, todayKey, now);
+  assert.equal(multiDayWithToday.timeBlockHeatmap[1].blocks[0], 20 * MIN);
+  const singleDayToday = await queries.loadHistoryRange(todayKey, todayKey, now);
+  assert.equal(singleDayToday.timeBlockHeatmap[1].blocks[0], 4 * MIN);
+
+  // Excluded apps with saved daily_limit_minutes stay out of WatchlistCard while keeping their stored limit.
+  await db.setAppDailyLimit('com.whatsapp', 90);
+  await db.setAppDailyLimit('com.android.systemui', 15);
+  const overviewWithWatchlist = await queries.loadOverviewData('7d', now);
+  assert.deepEqual(overviewWithWatchlist.watchlist.map((w) => w.packageName), ['com.whatsapp']);
+  assert.equal((await db.getAppMeta('com.android.systemui'))?.dailyLimitMinutes, 15);
+
+  // 30d overview insights use recorded day count rather than diluting by 30 calendar days.
+  // 14 recorded days (offset -13..0): 420m / 14 = 30m (>= 15m threshold) vs 420m / 30 = 14m (< 15m).
+  const twoWeeksAgoKey = dateKey(addDays(today, -10));
+  const rawDb = connections[connections.length - 1];
+  rawDb.prepare(
+    `INSERT INTO hourly_usage (date, hour, package_name, duration_ms, open_count)
+     VALUES (?, 23, 'com.whatsapp', ?, 2)`
+  ).run(twoWeeksAgoKey, 420 * MIN);
+  await db.setDailyGoalMinutes(null); // clear goal streak so late-night fits in top 3 insights & invalidate cache
+  const overview30d = await queries.loadOverviewData('30d', now);
+  const lateNightInsight = overview30d.insights.find((i) => i.id === 'late-night');
+  assert.ok(lateNightInsight, 'Expected late-night insight when dividing by recorded days');
+  assert.ok(lateNightInsight.title.includes('30m/night'));
 });
