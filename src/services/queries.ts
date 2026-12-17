@@ -253,6 +253,7 @@ async function computeOverviewData(
   const backgroundAudio = computeBackgroundAudio(includedApps);
   const timeCostLabel = period === 'today' ? null : computeTimeCostLabel(totalDurationMs);
 
+  const recordedDaysCount = Math.max(1, daily.filter((d) => !d.isMissing).length);
   const insights = buildInsights({
     period,
     totalDurationMs,
@@ -262,7 +263,7 @@ async function computeOverviewData(
     longestBreakMs,
     dailyGoalMs,
     underGoalStreak,
-    daysCount: Math.max(1, currentKeys.length),
+    daysCount: recordedDaysCount,
   });
 
   return {
@@ -514,11 +515,12 @@ async function computeHistoryRange(
   todayKey: string
 ): Promise<HistoryRangeData> {
   const dates = dateRangeKeys(startDate, endDate);
+  const excludeTodayFromHeatmap = dates.length > 1 ? todayKey : undefined;
 
   const [rows, timeBlockHeatmap, deviceRows, coverageRows, oldestStoredDate, goalMinutes, monthly] =
     await Promise.all([
       getUsageRowsBetween(startDate, endDate),
-      getTimeBlockHeatmapBetween(startDate, endDate),
+      getTimeBlockHeatmapBetween(startDate, endDate, excludeTodayFromHeatmap),
       getDeviceUsageBetween(startDate, endDate),
       getCoverageBetween(startDate, endDate),
       getOldestUsageDate(),
