@@ -187,12 +187,12 @@ export default function SettingsTabScreen() {
         </View>
 
         <Pressable
-          disabled={refreshing}
+          disabled={busy}
           onPress={() => void refresh()}
           style={({ pressed }) => [
             styles.row,
             { borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
-            (pressed || refreshing) && { opacity: 0.6 },
+            (pressed || busy) && { opacity: 0.6 },
           ]}
         >
           <RefreshCw size={18} color={theme.colors.primary} />

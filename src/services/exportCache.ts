@@ -50,14 +50,48 @@ export function withUsageExport<T>(filename: string, writeAndShare: (file: File)
   });
 }
 
+function deleteBestEffort(target: File | Directory): void {
+  try {
+    target.delete();
+  } catch {
+    // Ignore cache entries locked by an active share sheet or OS handle.
+  }
+}
+
+function clearCacheDirectory(directory: Directory): void {
+  try {
+    if (!directory.exists) return;
+    try {
+      directory.delete();
+      return;
+    } catch {
+      // Fall back to per-entry deletion so one locked file does not leave sibling cache files behind.
+    }
+    for (const entry of directory.list()) {
+      if (entry instanceof Directory) {
+        clearCacheDirectory(entry);
+      } else {
+        deleteBestEffort(entry);
+      }
+    }
+    deleteBestEffort(directory);
+  } catch {
+    // Best-effort cleanup; never block local data reset if cache inspection fails.
+  }
+}
+
 export function resetDataAndExports(reset: () => Promise<void>): Promise<void> {
   return queueExportWork(async () => {
-    const directory = new Directory(Paths.cache, 'metron-exports');
-    if (directory.exists) directory.delete();
-    const iconDirectory = new Directory(Paths.cache, 'app_icons');
-    if (iconDirectory.exists) iconDirectory.delete();
-    for (const entry of Paths.cache.list()) {
-      if (entry instanceof File && legacyExportName.test(entry.name)) entry.delete();
+    clearCacheDirectory(new Directory(Paths.cache, 'metron-exports'));
+    clearCacheDirectory(new Directory(Paths.cache, 'app_icons'));
+    try {
+      for (const entry of Paths.cache.list()) {
+        if (entry instanceof File && legacyExportName.test(entry.name)) {
+          deleteBestEffort(entry);
+        }
+      }
+    } catch {
+      // Best-effort cleanup; never block SQLite reset if cache listing fails.
     }
     await reset();
   });
