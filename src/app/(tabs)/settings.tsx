@@ -66,6 +66,10 @@ export default function SettingsTabScreen() {
     resetAll,
   } = useUsage();
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [localNoticeIsError, setLocalNoticeIsError] = useState(false);
+  const [prefError, setPrefError] = useState<{ section: 'theme' | 'goal'; message: string } | null>(
+    null
+  );
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -74,13 +78,43 @@ export default function SettingsTabScreen() {
   const [backupEnd, setBackupEnd] = useState(() => lastNDays(1)[0]);
   const busy = exporting || refreshing || restoring || resetting;
 
+  const handleThemeModeChange = async (mode: ThemeMode) => {
+    setPrefError(null);
+    setLocalNotice(null);
+    setLocalNoticeIsError(false);
+    try {
+      await updateThemeMode(mode);
+    } catch (error) {
+      setPrefError({
+        section: 'theme',
+        message: error instanceof Error ? error.message : 'Failed to save theme preference.',
+      });
+    }
+  };
+
+  const handleDailyGoalChange = async (minutes: number | null) => {
+    setPrefError(null);
+    setLocalNotice(null);
+    setLocalNoticeIsError(false);
+    try {
+      await updateDailyGoal(minutes);
+    } catch (error) {
+      setPrefError({
+        section: 'goal',
+        message: error instanceof Error ? error.message : 'Failed to save daily goal.',
+      });
+    }
+  };
+
   const handleExport = async () => {
     setLocalNotice(null);
+    setLocalNoticeIsError(false);
     setExporting(true);
     try {
       const count = await shareUsageCsv();
       setLocalNotice(count ? `Exported ${count} usage rows.` : 'No local usage rows to export yet.');
     } catch (error) {
+      setLocalNoticeIsError(true);
       setLocalNotice(error instanceof Error ? error.message : 'Export failed.');
     } finally {
       setExporting(false);
@@ -89,12 +123,14 @@ export default function SettingsTabScreen() {
 
   const handleJsonBackup = async (ranged = false) => {
     setLocalNotice(null);
+    setLocalNoticeIsError(false);
     setExporting(true);
     try {
       const range = ranged ? backupDateRange(backupStart, backupEnd) : undefined;
       const res = await exportJsonBackup(range);
       setLocalNotice(`Backed up ${res.days} days and ${res.apps} apps to JSON.`);
     } catch (error) {
+      setLocalNoticeIsError(true);
       setLocalNotice(error instanceof Error ? error.message : 'Backup failed.');
     } finally {
       setExporting(false);
@@ -103,6 +139,7 @@ export default function SettingsTabScreen() {
 
   const handleJsonRestore = async () => {
     setLocalNotice(null);
+    setLocalNoticeIsError(false);
     setRestoring(true);
     try {
       const res = await pickAndRestoreJsonBackup();
@@ -110,6 +147,7 @@ export default function SettingsTabScreen() {
       await syncPreferences();
       setLocalNotice(`Restored ${res.daysRestored ?? 0} days and ${res.appsRestored ?? 0} apps.`);
     } catch (error) {
+      setLocalNoticeIsError(true);
       setLocalNotice(error instanceof Error ? error.message : 'Restore failed.');
     } finally {
       setRestoring(false);
@@ -118,6 +156,7 @@ export default function SettingsTabScreen() {
 
   const handleResetAll = async () => {
     setLocalNotice(null);
+    setLocalNoticeIsError(false);
     setResetting(true);
     try {
       await resetAll();
@@ -139,8 +178,16 @@ export default function SettingsTabScreen() {
         <SegmentedControl
           options={THEME_OPTIONS}
           value={themeMode}
-          onChange={(mode) => void updateThemeMode(mode)}
+          onChange={(mode) => void handleThemeModeChange(mode)}
         />
+        {prefError?.section === 'theme' ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.prefError, { color: theme.colors.danger }]}
+          >
+            {prefError.message}
+          </Text>
+        ) : null}
       </Card>
 
       <Text style={[styles.groupLabel, { color: theme.colors.textMuted }]}>DAILY GOAL</Text>
@@ -159,9 +206,17 @@ export default function SettingsTabScreen() {
         <MinutesChipPicker
           options={GOAL_OPTIONS}
           value={dailyGoalMinutes}
-          onChange={(minutes) => void updateDailyGoal(minutes)}
+          onChange={(minutes) => void handleDailyGoalChange(minutes)}
           inputAccessibilityLabel="Custom daily screen time goal in minutes"
         />
+        {prefError?.section === 'goal' ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.prefError, { color: theme.colors.danger }]}
+          >
+            {prefError.message}
+          </Text>
+        ) : null}
       </Card>
 
       <Text style={[styles.groupLabel, { color: theme.colors.textMuted }]}>USAGE CAPTURE</Text>
@@ -440,7 +495,15 @@ export default function SettingsTabScreen() {
       </Card>
 
       {feedback ? (
-        <Text style={[styles.feedback, { color: theme.colors.primary }]}>{feedback}</Text>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.feedback,
+            { color: localNotice && localNoticeIsError ? theme.colors.danger : theme.colors.primary },
+          ]}
+        >
+          {feedback}
+        </Text>
       ) : null}
 
       <Text style={[styles.version, { color: theme.colors.textMuted }]}>
@@ -543,6 +606,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 4,
+  },
+  prefError: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 10,
   },
   version: {
     fontSize: 12,

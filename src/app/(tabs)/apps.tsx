@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
@@ -54,11 +55,13 @@ const MemoizedAppItem = memo(function MemoizedAppItem({
   item: AppRangeSummary;
   maxDurationMs: number;
   showDelta: boolean;
-  onToggle: (packageName: string, nextIncluded: boolean) => void;
+  onToggle: (packageName: string, nextIncluded: boolean) => Promise<void> | void;
   onPressPackage: (packageName: string) => void;
 }) {
   const handleToggle = useCallback(
-    (next: boolean) => onToggle(item.packageName, next),
+    (next: boolean) => {
+      void onToggle(item.packageName, next);
+    },
     [item.packageName, onToggle]
   );
   const handlePress = useCallback(
@@ -89,7 +92,8 @@ export default function AppsTabScreen() {
   const [sortMode, setSortMode] = useState<AppSortMode>('time');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const [apps, setApps] = useState<AppRangeSummary[]>([]);
+  const [apps, setApps] = useState<AppRangeSummary[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -103,6 +107,7 @@ export default function AppsTabScreen() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     setError(null);
     const count = period === 'today' ? 1 : period === '7d' ? 7 : 30;
     const keys = lastNDays(count);
@@ -118,6 +123,9 @@ export default function AppsTabScreen() {
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load apps.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -126,7 +134,7 @@ export default function AppsTabScreen() {
 
   const availableCategories = useMemo(() => {
     const present = new Set<AppCategory>();
-    for (const app of apps) {
+    for (const app of apps ?? []) {
       if (filter === 'included' && !app.included) continue;
       if (filter === 'excluded' && app.included) continue;
       present.add(app.category);
@@ -137,7 +145,7 @@ export default function AppsTabScreen() {
 
   const filtered = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    const list = apps.filter((app) => {
+    const list = (apps ?? []).filter((app) => {
       if (filter === 'included' && !app.included) return false;
       if (filter === 'excluded' && app.included) return false;
       if (selectedCategory && app.category !== selectedCategory) return false;
@@ -166,7 +174,7 @@ export default function AppsTabScreen() {
   }, [apps, filter, selectedCategory, deferredSearch, sortMode]);
 
   const includedSummary = useMemo(() => {
-    const inc = apps.filter((a) => a.included && a.durationMs > 0);
+    const inc = (apps ?? []).filter((a) => a.included && a.durationMs > 0);
     const biggestTime = inc.slice().sort((a, b) => b.durationMs - a.durationMs)[0] ?? null;
     const mostOpened =
       inc
@@ -186,8 +194,13 @@ export default function AppsTabScreen() {
   );
 
   const handleToggleApp = useCallback(
-    (packageName: string, next: boolean) => {
-      void toggleAppIncluded(packageName, next);
+    async (packageName: string, next: boolean) => {
+      setError(null);
+      try {
+        await toggleAppIncluded(packageName, next);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to update app preference.');
+      }
     },
     [toggleAppIncluded]
   );
@@ -260,6 +273,8 @@ export default function AppsTabScreen() {
             return (
               <Pressable
                 key={opt.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => setSortMode(opt.value)}
                 style={[
                   styles.sortChip,
@@ -293,6 +308,8 @@ export default function AppsTabScreen() {
           >
             <Pressable
               accessibilityLabel="All categories"
+              accessibilityRole="button"
+              accessibilityState={{ selected: selectedCategory == null }}
               onPress={() => setSelectedCategory(null)}
               style={[
                 styles.sortChip,
@@ -326,6 +343,8 @@ export default function AppsTabScreen() {
                 <Pressable
                   key={cat}
                   accessibilityLabel={`Filter by ${cat}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setSelectedCategory((prev) => (prev === cat ? null : cat))}
                   style={[
                     styles.sortChip,
@@ -358,15 +377,25 @@ export default function AppsTabScreen() {
           </ScrollView>
         ) : null}
 
-        <Text style={[styles.summaryText, { color: theme.colors.textMuted }]}>
-          {selectedCategory
-            ? `${filtered.length} apps in ${selectedCategory} · `
-            : ''}
-          {formatDuration(includedSummary.totalMs)} across {includedSummary.count} included apps
-        </Text>
+        {apps ? (
+          <Text style={[styles.summaryText, { color: theme.colors.textMuted }]}>
+            {selectedCategory
+              ? `${filtered.length} apps in ${selectedCategory} · `
+              : ''}
+            {formatDuration(includedSummary.totalMs)} across {includedSummary.count} included apps
+          </Text>
+        ) : null}
 
         {error ? (
-          <Text style={{ color: theme.colors.danger, fontSize: 13 }}>{error}</Text>
+          <View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.errorBanner,
+              { backgroundColor: theme.colors.dangerBg, borderColor: theme.colors.danger },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: theme.colors.danger }]}>{error}</Text>
+          </View>
         ) : null}
 
         {includedSummary.biggestTime && !search ? (
@@ -426,7 +455,7 @@ export default function AppsTabScreen() {
       </View>
 
       <FlatList
-        data={filtered}
+        data={apps ? filtered : []}
         keyExtractor={(item) => item.packageName}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -443,13 +472,17 @@ export default function AppsTabScreen() {
           />
         }
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: error ? theme.colors.danger : theme.colors.textMuted }]}>
-            {error
-              ? error
-              : sortMode === 'quick_checks'
-              ? 'No apps with at least 3 opens in this period yet.'
-              : 'No apps match your current filter.'}
-          </Text>
+          loading && !apps ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Loading apps" />
+            </View>
+          ) : error ? undefined : (
+            <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
+              {sortMode === 'quick_checks'
+                ? 'No apps with at least 3 opens in this period yet.'
+                : 'No apps match your current filter.'}
+            </Text>
+          )
         }
         renderItem={renderAppItem}
       />
@@ -505,6 +538,21 @@ const styles = StyleSheet.create({
   summaryText: {
     fontSize: 12,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  errorBanner: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  loadingWrap: {
+    paddingVertical: 48,
+    alignItems: 'center',
   },
   list: {
     paddingHorizontal: 16,

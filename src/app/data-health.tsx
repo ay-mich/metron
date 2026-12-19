@@ -103,6 +103,8 @@ export default function DataHealthScreen() {
           .map((day, idx) => (
             <Pressable
               key={day.date}
+              accessibilityLabel={`Inspect ${day.date}`}
+              accessibilityRole="button"
               onPress={() => router.push({ pathname: '/day/[date]', params: { date: day.date } })}
               style={({ pressed }) => [
                 styles.row,
@@ -142,6 +144,12 @@ export default function DataHealthScreen() {
             >
               {run.status === 'success' ? (
                 <CheckCircle2 size={18} color={theme.colors.good} />
+              ) : run.status === 'running' ? (
+                <ActivityIndicator
+                  size="small"
+                  color={theme.colors.primary}
+                  accessibilityLabel="Sync in progress"
+                />
               ) : (
                 <XCircle size={18} color={theme.colors.danger} />
               )}
@@ -150,7 +158,11 @@ export default function DataHealthScreen() {
                   {formatClockTime(run.startedAt)}
                 </Text>
                 <Text style={[styles.rowSub, { color: theme.colors.textMuted }]}>
-                  {run.status} · {run.daysChecked} days checked · {run.rowsCaptured} rows
+                  {run.status === 'running'
+                    ? run.daysChecked > 0 || run.rowsCaptured > 0
+                      ? `In progress · ${run.daysChecked} days checked · ${run.rowsCaptured} rows`
+                      : 'In progress'
+                    : `${run.status} · ${run.daysChecked} days checked · ${run.rowsCaptured} rows`}
                 </Text>
                 {run.errorMessage ? (
                   <Text style={{ color: theme.colors.danger, fontSize: 12, marginTop: 2 }}>
@@ -182,6 +194,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   rowTitle: { fontSize: 14, fontWeight: '600' },
-  rowSub: { fontSize: 12, marginTop: 2 },
-  rowValue: { fontSize: 13, fontWeight: '700' },
+  rowSub: { fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
+  rowValue: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

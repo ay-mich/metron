@@ -25,6 +25,7 @@ import {
 } from '../../components/charts';
 import { useUsage } from '../../context/UsageContext';
 import { ALL_CATEGORIES, useTheme } from '../../theme';
+import { parsePackageNameParam } from '../../domain/appNames';
 import {
   formatClockTime,
   formatDeltaPercent,
@@ -46,7 +47,8 @@ const LIMIT_OPTIONS: { label: string; minutes: number | null }[] = [
 ];
 
 export default function AppDetailScreen() {
-  const { packageName } = useLocalSearchParams<{ packageName: string }>();
+  const { packageName: rawPackageName } = useLocalSearchParams<{ packageName?: string | string[] }>();
+  const packageName = parsePackageNameParam(rawPackageName);
   const theme = useTheme();
   const router = useRouter();
   const {
@@ -59,12 +61,17 @@ export default function AppDetailScreen() {
   const [detail, setDetail] = useState<AppDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<{
+    section: 'include' | 'budget' | 'category';
+    message: string;
+  } | null>(null);
   const [chartRange, setChartRange] = useState<'7d' | '30d'>('7d');
 
   useEffect(() => {
+    setMutationError(null);
     if (!packageName) {
       setDetail(null);
-      setError(null);
+      setError('Invalid app package name.');
       setLoading(false);
       return;
     }
@@ -85,6 +92,22 @@ export default function AppDetailScreen() {
       active = false;
     };
   }, [packageName, dataVersion]);
+
+  const runPreferenceMutation = async (
+    section: 'include' | 'budget' | 'category',
+    action: () => Promise<void>,
+    fallbackMessage: string
+  ) => {
+    setMutationError(null);
+    try {
+      await action();
+    } catch (err) {
+      setMutationError({
+        section,
+        message: err instanceof Error ? err.message : fallbackMessage,
+      });
+    }
+  };
 
   const deltaLabel = detail ? formatDeltaPercent(detail.change7dRatio) : null;
   const isUp = (detail?.change7dRatio ?? 0) > 0;
@@ -260,7 +283,13 @@ export default function AppDetailScreen() {
               <Switch
                 accessibilityLabel="Include app in totals"
                 value={detail.included}
-                onValueChange={(next) => void toggleAppIncluded(detail.packageName, next)}
+                onValueChange={(next) =>
+                  void runPreferenceMutation(
+                    'include',
+                    () => toggleAppIncluded(detail.packageName, next),
+                    'Failed to update app preference.'
+                  )
+                }
                 trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                 thumbColor="#FFFFFF"
               />
@@ -269,9 +298,23 @@ export default function AppDetailScreen() {
               <View style={{ marginTop: 12 }}>
                 <SecondaryButton
                   label="Reset to default rule"
-                  onPress={() => void resetAppPreference(detail.packageName)}
+                  onPress={() =>
+                    void runPreferenceMutation(
+                      'include',
+                      () => resetAppPreference(detail.packageName),
+                      'Failed to reset app preference.'
+                    )
+                  }
                 />
               </View>
+            ) : null}
+            {mutationError?.section === 'include' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.mutationError, { color: theme.colors.danger }]}
+              >
+                {mutationError.message}
+              </Text>
             ) : null}
           </Card>
 
@@ -312,9 +355,23 @@ export default function AppDetailScreen() {
             <MinutesChipPicker
               options={LIMIT_OPTIONS}
               value={detail.dailyLimitMinutes}
-              onChange={(minutes) => void updateAppDailyLimit(detail.packageName, minutes)}
+              onChange={(minutes) =>
+                void runPreferenceMutation(
+                  'budget',
+                  () => updateAppDailyLimit(detail.packageName, minutes),
+                  'Failed to save daily app budget.'
+                )
+              }
               inputAccessibilityLabel="Custom daily app budget in minutes"
             />
+            {mutationError?.section === 'budget' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.mutationError, { color: theme.colors.danger }]}
+              >
+                {mutationError.message}
+              </Text>
+            ) : null}
           </Card>
 
           {/* Custom Category Override */}
@@ -324,7 +381,15 @@ export default function AppDetailScreen() {
               <Text style={[styles.toggleTitle, { color: theme.colors.text }]}>Category</Text>
               {detail.customCategory ? (
                 <Pressable
-                  onPress={() => void updateAppCategory(detail.packageName, null)}
+                  accessibilityLabel="Reset custom category"
+                  accessibilityRole="button"
+                  onPress={() =>
+                    void runPreferenceMutation(
+                      'category',
+                      () => updateAppCategory(detail.packageName, null),
+                      'Failed to reset app category.'
+                    )
+                  }
                   hitSlop={8}
                   style={{ marginLeft: 'auto' }}
                 >
@@ -345,7 +410,15 @@ export default function AppDetailScreen() {
                 return (
                   <Pressable
                     key={cat}
-                    onPress={() => void updateAppCategory(detail.packageName, cat)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() =>
+                      void runPreferenceMutation(
+                        'category',
+                        () => updateAppCategory(detail.packageName, cat),
+                        'Failed to update app category.'
+                      )
+                    }
                     style={[
                       styles.chip,
                       {
@@ -367,6 +440,14 @@ export default function AppDetailScreen() {
                 );
               })}
             </View>
+            {mutationError?.section === 'category' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.mutationError, { color: theme.colors.danger }]}
+              >
+                {mutationError.message}
+              </Text>
+            ) : null}
           </Card>
 
           {/* Daily Trend */}
@@ -521,5 +602,10 @@ const styles = StyleSheet.create({
   budgetFill: {
     height: '100%',
     borderRadius: 999,
+  },
+  mutationError: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 10,
   },
 });
