@@ -25,6 +25,7 @@ import {
 } from '../../components/charts';
 import { useUsage } from '../../context/UsageContext';
 import { ALL_CATEGORIES, useTheme } from '../../theme';
+import { formatBudgetCompliancePreview } from '../../domain/analytics';
 import { parsePackageNameParam } from '../../domain/appNames';
 import {
   formatClockTime,
@@ -363,6 +364,7 @@ export default function AppDetailScreen() {
                 )
               }
               inputAccessibilityLabel="Custom daily app budget in minutes"
+              previewForMinutes={(minutes) => formatBudgetCompliancePreview(detail.daily30, minutes)}
             />
             {mutationError?.section === 'budget' ? (
               <Text

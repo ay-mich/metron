@@ -186,6 +186,57 @@ export function computeUnderGoalStreak(daily: DailyTotal[], dailyGoalMs: number 
   return streak;
 }
 
+/**
+ * Evaluates how often recent completed recorded days would have stayed at or under
+ * a candidate daily budget (in minutes), excluding missing days and incomplete Today.
+ */
+export function computeBudgetCompliancePreview(
+  daily: DailyTotal[],
+  budgetMinutes: number | null,
+  lookbackDays = 14
+): { metDays: number; totalDays: number } | null {
+  if (budgetMinutes == null || !Number.isFinite(budgetMinutes) || budgetMinutes <= 0) {
+    return null;
+  }
+  if (!Number.isFinite(lookbackDays) || lookbackDays <= 0) {
+    return { metDays: 0, totalDays: 0 };
+  }
+  const completed = daily.filter((d) => !d.isMissing && !d.isToday);
+  const window = completed.slice(-Math.floor(lookbackDays));
+  if (window.length === 0) {
+    return { metDays: 0, totalDays: 0 };
+  }
+  const limitMs = budgetMinutes * 60_000;
+  let metDays = 0;
+  for (const day of window) {
+    if (day.durationMs <= limitMs) {
+      metDays += 1;
+    }
+  }
+  return { metDays, totalDays: window.length };
+}
+
+/**
+ * Formats a human-readable budget compliance preview string for a candidate
+ * daily budget (in minutes), or null when no valid budget is selected.
+ */
+export function formatBudgetCompliancePreview(
+  daily: DailyTotal[],
+  budgetMinutes: number | null,
+  lookbackDays = 14
+): string | null {
+  const preview = computeBudgetCompliancePreview(daily, budgetMinutes, lookbackDays);
+  if (!preview || budgetMinutes == null) {
+    return null;
+  }
+  if (preview.totalDays === 0) {
+    return 'No completed days recorded yet to preview';
+  }
+  const targetLabel = formatDuration(budgetMinutes * 60_000);
+  const dayWord = preview.totalDays === 1 ? 'day' : 'days';
+  return `You would have met ${targetLabel} on ${preview.metDays} of your last ${preview.totalDays} recorded ${dayWord}`;
+}
+
 export function computeWeekdayProfile(daily: DailyTotal[]): {
   profile: WeekdayProfileItem[];
   weekdayAvgMs: number;

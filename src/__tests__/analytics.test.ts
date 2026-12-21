@@ -9,6 +9,7 @@ import {
   buildInsights,
   computeActiveSpanTimeline,
   computeBackgroundAudio,
+  computeBudgetCompliancePreview,
   computeCompletedDayAverage,
   computeGatewayApps,
   computeMorningRoutine,
@@ -24,6 +25,7 @@ import {
   computeUnderGoalStreak,
   computeWeekdayProfile,
   computeWeeklyRollups,
+  formatBudgetCompliancePreview,
 } from '../domain/analytics';
 import type { HourlyUsageRow, UsageRow } from '../db';
 import type { DailyTotal, DeviceDailyTotal } from '../domain/types';
@@ -193,6 +195,43 @@ describe('Completed-Day Averages, Streaks, Weekday Profile & Weekly Rollups', ()
     const rollups = computeWeeklyRollups(sampleDaily);
     assert.equal(rollups.length, 1);
     assert.equal(rollups[0].dailyAverageMs, (13 * HR) / 5);
+  });
+
+  it('previews budget compliance excluding missing days and incomplete Today', () => {
+    // Completed recorded days in sampleDaily: 2h, 3h, 4h, 2h, 2h (5 days total; Fri missing, Tue isToday excluded)
+    assert.equal(computeBudgetCompliancePreview(sampleDaily, null), null);
+    assert.equal(computeBudgetCompliancePreview(sampleDaily, 0), null);
+
+    // At 2h (120m): 3 of 5 completed days (2h, 2h, 2h) are <= 2h
+    assert.deepEqual(computeBudgetCompliancePreview(sampleDaily, 120), {
+      metDays: 3,
+      totalDays: 5,
+    });
+    assert.equal(
+      formatBudgetCompliancePreview(sampleDaily, 120),
+      'You would have met 2h on 3 of your last 5 recorded days'
+    );
+
+    // Respects lookbackDays window over the most recent completed recorded days
+    // Last 3 completed days: Sat 4h, Sun 2h, Mon 2h -> 2 of 3 meet 120m
+    assert.deepEqual(computeBudgetCompliancePreview(sampleDaily, 120, 3), {
+      metDays: 2,
+      totalDays: 3,
+    });
+
+    // Handles 0 completed recorded days gracefully (only missing or Today present)
+    const zeroCompleted: DailyTotal[] = [
+      { date: '2026-11-23', durationMs: 0, openCount: 0, isToday: false, isMissing: true },
+      { date: '2026-11-24', durationMs: 10 * MIN, openCount: 1, isToday: true, isMissing: false },
+    ];
+    assert.deepEqual(computeBudgetCompliancePreview(zeroCompleted, 30), {
+      metDays: 0,
+      totalDays: 0,
+    });
+    assert.equal(
+      formatBudgetCompliancePreview(zeroCompleted, 30),
+      'No completed days recorded yet to preview'
+    );
   });
 });
 
