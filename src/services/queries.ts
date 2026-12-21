@@ -364,10 +364,11 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   const todayKey = keys30[keys30.length - 1];
   const yesterdayKey = keys30[keys30.length - 2];
 
-  const [meta, usageRows, hourlyRows] = await Promise.all([
+  const [meta, usageRows, hourlyRows, coverageRows] = await Promise.all([
     getAppMeta(packageName),
     getAppUsageRowsBetween(packageName, keys30[0], todayKey),
     getAppHourlyRowsBetween(packageName, keys7[0], todayKey),
+    getCoverageBetween(keys30[0], todayKey),
   ]);
 
   if (!meta) {
@@ -422,13 +423,17 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
     }
   }
 
+  const coverageMap = new Map(coverageRows.map((c) => [c.date, c]));
   const daily30: DailyTotal[] = keys30.map((date) => {
     const row = byDate.get(date);
+    const cov = coverageMap.get(date);
+    const isMissing = !row && (!cov || cov.status === 'missing');
     return {
       date,
       durationMs: row?.durationMs ?? 0,
       openCount: row?.openCount ?? 0,
       isToday: date === todayKey,
+      isMissing,
     };
   });
 
@@ -459,7 +464,11 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   const sessionDistribution7d = computeSessionDistribution([
     { quickSessions: quick7d, shortSessions: short7d, mediumSessions: medium7d, deepSessions: deep7d },
   ]);
-  const completed7dAvg = computeCompletedDayAverage(daily7);
+  const completed7dDays = daily7.filter((d) => !d.isToday);
+  const completed7dAvg =
+    completed7dDays.length > 0
+      ? completed7dDays.reduce((s, d) => s + d.durationMs, 0) / completed7dDays.length
+      : computeCompletedDayAverage(daily7);
   const prev7dAvg = prevDuration7DaysMs / 7;
   const change7dRatio =
     prev7dAvg > 0 ? (completed7dAvg - prev7dAvg) / prev7dAvg : null;
@@ -494,6 +503,24 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
     daily30,
     hourly7,
   };
+}
+
+export async function loadRecentDailyTotals(
+  days = 30,
+  now = new Date()
+): Promise<DailyTotal[]> {
+  await initDatabase();
+  const count = Math.max(1, Math.floor(days));
+  const keys = lastNDays(count, now);
+  const startDate = keys[0];
+  const todayKey = keys[keys.length - 1];
+
+  const [rows, coverageRows] = await Promise.all([
+    getUsageRowsBetween(startDate, todayKey),
+    getCoverageBetween(startDate, todayKey),
+  ]);
+
+  return aggregateDailyTotals(rows, keys, coverageRows, todayKey);
 }
 
 export function loadHistoryRange(

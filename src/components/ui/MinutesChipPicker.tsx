@@ -13,12 +13,14 @@ export function MinutesChipPicker({
   value,
   onChange,
   inputAccessibilityLabel,
+  previewForMinutes,
   disabled = false,
 }: {
   options: readonly MinuteChipOption[];
   value: number | null;
   onChange: (minutes: number | null) => void;
   inputAccessibilityLabel: string;
+  previewForMinutes?: (minutes: number) => string | null;
   disabled?: boolean;
 }) {
   const theme = useTheme();
@@ -27,6 +29,21 @@ export function MinutesChipPicker({
   const [editingCustom, setEditingCustom] = useState(false);
   const [draft, setDraft] = useState(value != null ? String(value) : '');
   const [error, setError] = useState<string | null>(null);
+
+  const parsedDraftMinutes = (() => {
+    const trimmed = draft.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : null;
+  })();
+
+  const previewMinutes = editingCustom
+    ? parsedDraftMinutes
+    : value != null && value >= 1
+    ? value
+    : null;
+  const previewText =
+    previewForMinutes && previewMinutes != null ? previewForMinutes(previewMinutes) : null;
 
   useEffect(() => {
     if (value != null && !editingCustom) {
@@ -67,6 +84,8 @@ export function MinutesChipPicker({
             <Pressable
               key={opt.label}
               disabled={disabled}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active, disabled }}
               onPress={() => {
                 setError(null);
                 setEditingCustom(false);
@@ -94,7 +113,9 @@ export function MinutesChipPicker({
 
         <Pressable
           disabled={disabled}
+          accessibilityRole="button"
           accessibilityLabel={`Custom ${inputAccessibilityLabel}`}
+          accessibilityState={{ selected: isCustomActive || editingCustom, disabled }}
           onPress={handleToggleCustom}
           style={[
             styles.chip,
@@ -146,6 +167,8 @@ export function MinutesChipPicker({
           />
           <Pressable
             disabled={disabled}
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
             onPress={handleSaveCustom}
             style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]}
           >
@@ -155,6 +178,15 @@ export function MinutesChipPicker({
       ) : null}
 
       {error ? <Text style={[styles.error, { color: theme.colors.danger }]}>{error}</Text> : null}
+
+      {previewText ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.preview, { color: theme.colors.textSecondary }]}
+        >
+          {previewText}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -203,5 +235,11 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 12,
     marginTop: 6,
+  },
+  preview: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 8,
+    fontVariant: ['tabular-nums'],
   },
 });

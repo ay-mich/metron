@@ -25,6 +25,7 @@ import {
 } from '../../components/charts';
 import { useUsage } from '../../context/UsageContext';
 import { ALL_CATEGORIES, useTheme } from '../../theme';
+import { formatBudgetCompliancePreview } from '../../domain/analytics';
 import {
   formatClockTime,
   formatDeltaPercent,
@@ -314,6 +315,7 @@ export default function AppDetailScreen() {
               value={detail.dailyLimitMinutes}
               onChange={(minutes) => void updateAppDailyLimit(detail.packageName, minutes)}
               inputAccessibilityLabel="Custom daily app budget in minutes"
+              previewForMinutes={(minutes) => formatBudgetCompliancePreview(detail.daily30, minutes)}
             />
           </Card>
 

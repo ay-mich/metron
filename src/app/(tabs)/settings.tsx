@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -29,7 +29,10 @@ import { Card, MinutesChipPicker, SegmentedControl } from '../../components/ui';
 import { useUsage } from '../../context/UsageContext';
 import { shareUsageCsv } from '../../services/exportCsv';
 import { useTheme, type ThemeMode } from '../../theme';
+import { formatBudgetCompliancePreview } from '../../domain/analytics';
+import type { DailyTotal } from '../../domain/types';
 import { lastNDays } from '../../domain/time';
+import { loadRecentDailyTotals } from '../../services/queries';
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -53,6 +56,7 @@ export default function SettingsTabScreen() {
   const appVersion = Constants.expoConfig?.version;
   const {
     refreshing,
+    dataVersion,
     statusMessage,
     backgroundState,
     dailyGoalMinutes,
@@ -65,6 +69,7 @@ export default function SettingsTabScreen() {
     rebuild,
     resetAll,
   } = useUsage();
+  const [recentDaily, setRecentDaily] = useState<DailyTotal[] | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -73,6 +78,20 @@ export default function SettingsTabScreen() {
   const [backupStart, setBackupStart] = useState(() => lastNDays(30)[0]);
   const [backupEnd, setBackupEnd] = useState(() => lastNDays(1)[0]);
   const busy = exporting || refreshing || restoring || resetting;
+
+  useEffect(() => {
+    let active = true;
+    loadRecentDailyTotals(30)
+      .then((rows) => {
+        if (active) setRecentDaily(rows);
+      })
+      .catch(() => {
+        if (active) setRecentDaily(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dataVersion]);
 
   const handleExport = async () => {
     setLocalNotice(null);
@@ -161,6 +180,11 @@ export default function SettingsTabScreen() {
           value={dailyGoalMinutes}
           onChange={(minutes) => void updateDailyGoal(minutes)}
           inputAccessibilityLabel="Custom daily screen time goal in minutes"
+          previewForMinutes={
+            recentDaily
+              ? (minutes) => formatBudgetCompliancePreview(recentDaily, minutes)
+              : undefined
+          }
         />
       </Card>
 
