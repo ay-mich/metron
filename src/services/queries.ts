@@ -515,6 +515,24 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   };
 }
 
+export async function loadRecentDailyTotals(
+  days = 30,
+  now = new Date()
+): Promise<DailyTotal[]> {
+  await initDatabase();
+  const count = Math.max(1, Math.floor(days));
+  const keys = lastNDays(count, now);
+  const startDate = keys[0];
+  const todayKey = keys[keys.length - 1];
+
+  const [rows, coverageRows] = await Promise.all([
+    getUsageRowsBetween(startDate, todayKey),
+    getCoverageBetween(startDate, todayKey),
+  ]);
+
+  return aggregateDailyTotals(rows, keys, coverageRows, todayKey);
+}
+
 export function loadHistoryRange(
   startDate: string,
   endDate: string,

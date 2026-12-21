@@ -1,5 +1,7 @@
 import { Paths } from 'expo-file-system';
+import { useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { resolveCachedAppIconUri } from '../../domain/appNames';
 
 const AVATAR_PALETTE = [
   '#0F766E',
@@ -33,18 +35,25 @@ export function AppIcon({
   size?: number;
 }) {
   const radius = Math.round(size * 0.24);
-  const cachedIcon = `${APP_ICON_DIRECTORY}/${packageName.replace(/[^a-zA-Z0-9._-]/g, '_')}.png`;
-  // The native module returns Java file URIs. Only load the icon for this app from our cache.
-  if (iconUri?.replace(/^file:\/(?!\/)/, 'file:///') === cachedIcon) {
+  const cachedIcon = resolveCachedAppIconUri(iconUri, packageName, APP_ICON_DIRECTORY);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFailedUri(null);
+  }, [cachedIcon, iconUri]);
+
+  if (cachedIcon && failedUri !== cachedIcon) {
     return (
       <Image
         source={{ uri: cachedIcon }}
         style={{ width: size, height: size, borderRadius: radius }}
         resizeMode="cover"
+        onError={() => setFailedUri(cachedIcon)}
       />
     );
   }
   const bg = colorForString(packageName);
+  const letter = (appName.trim() || packageName.trim() || '?').slice(0, 1).toUpperCase();
   return (
     <View
       style={{
@@ -57,7 +66,7 @@ export function AppIcon({
       }}
     >
       <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.42), fontWeight: '700' }}>
-        {(appName || '?').slice(0, 1).toUpperCase()}
+        {letter}
       </Text>
     </View>
   );

@@ -157,6 +157,16 @@ test('query service loaders compute overview, day detail, app detail, history, a
   assert.equal(appDetail.duration7DaysMs, 6 * HR);
   assert.equal(appDetail.change7dRatio, 0);
   assert.equal(appDetail.peakHour, 20);
+  // Pre-capture days (-29..-14) have no coverage and no row, so they are marked isMissing: true,
+  // while captured days (-13..-1) have isMissing: false.
+  assert.equal(appDetail.daily30.filter((d) => !d.isMissing && !d.isToday).length, 13);
+  assert.equal(appDetail.daily30[0].isMissing, true);
+  assert.equal(appDetail.daily30[appDetail.daily30.length - 2].isMissing, false);
+
+  const recentDaily = await queries.loadRecentDailyTotals(30, now);
+  assert.equal(recentDaily.filter((d) => !d.isMissing && !d.isToday).length, 13);
+  assert.equal(recentDaily[0].isMissing, true);
+  assert.equal(recentDaily[recentDaily.length - 2].durationMs, 60 * MIN);
 
   const yesterdayKey = dateKey(addDays(today, -1));
   const dayDetail = await queries.loadDayDetail(yesterdayKey);

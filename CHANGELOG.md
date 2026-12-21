@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Per-app under-budget streak and 30-day compliance rate on App Detail, computed from completed recorded days while excluding unrecorded days and incomplete Today.
+- Daily budget hit-rate preview in App Detail and Settings when selecting preset or custom minute budgets, computed over recent completed recorded days while excluding missing days and incomplete Today.
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 
 ### Fixed
@@ -18,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserved existing `app_preferences` columns (`custom_category`, `daily_limit_minutes`, `included`) when omitted from minimal or older JSON backups during merge restore, while still clearing columns set to explicit JSON `null`.
 - Excluded incomplete Today from multi-day History time-block heatmap denominators and filtered invalid hours outside `0..23`, used recorded day counts in Overview insight daily averages, and omitted excluded apps from Today's App Budgets watchlist while preserving their saved limits.
 - Made local data reset clear SQLite even when locked cache entries fail to delete, and disabled Settings refresh whenever another export, backup, restore, or reset is in progress.
+- Added `onError` letter-avatar fallback to `AppIcon` when cached PNGs are evicted, added an initial loading spinner and single-rendered error state to the Apps tab, validated `[packageName]` route params on App Detail, surfaced inline errors for failed preference writes across Apps, App Detail, and Settings, and displayed an in-progress indicator instead of an error icon for `'running'` sync rows in Data Health.
 
 ## [1.0.0] - 2026-12-08
 

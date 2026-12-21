@@ -42,3 +42,23 @@ function humanizePackageName(packageName: string): string {
     .map((word) => word.slice(0, 1).toUpperCase() + word.slice(1))
     .join(' ');
 }
+
+export function parsePackageNameParam(value: string | string[] | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  if (value === '.' || value === '..') return null;
+  return /^[a-zA-Z0-9._-]{1,255}$/.test(value) ? value : null;
+}
+
+export function resolveCachedAppIconUri(
+  iconUri: string | null | undefined,
+  packageName: string,
+  appIconDirectory: string
+): string | null {
+  if (!iconUri || !packageName.trim() || !appIconDirectory.trim()) return null;
+  const dir = appIconDirectory.replace(/\/$/, '');
+  const safePackage = packageName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cachedIcon = `${dir}/${safePackage}.png`;
+  // The native module returns Java file URIs. Only load the icon for this app from our cache.
+  const normalized = iconUri.replace(/^file:\/(?!\/)/, 'file:///');
+  return normalized === cachedIcon ? cachedIcon : null;
+}
