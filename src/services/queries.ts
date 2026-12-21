@@ -30,6 +30,7 @@ import {
   computeBackgroundAudio,
   computeCompletedDayAverage,
   computeGatewayApps,
+  computeLimitCompliance,
   computeMorningRoutine,
   computePeriodChange,
   computePersonalRecords,
@@ -364,10 +365,11 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   const todayKey = keys30[keys30.length - 1];
   const yesterdayKey = keys30[keys30.length - 2];
 
-  const [meta, usageRows, hourlyRows] = await Promise.all([
+  const [meta, usageRows, hourlyRows, coverageRows] = await Promise.all([
     getAppMeta(packageName),
     getAppUsageRowsBetween(packageName, keys30[0], todayKey),
     getAppHourlyRowsBetween(packageName, keys7[0], todayKey),
+    getCoverageBetween(keys30[0], todayKey),
   ]);
 
   if (!meta) {
@@ -422,13 +424,17 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
     }
   }
 
+  const coverageMap = new Map(coverageRows.map((c) => [c.date, c]));
   const daily30: DailyTotal[] = keys30.map((date) => {
     const row = byDate.get(date);
+    const cov = coverageMap.get(date);
+    const isMissing = !row && (!cov || cov.status === 'missing');
     return {
       date,
       durationMs: row?.durationMs ?? 0,
       openCount: row?.openCount ?? 0,
       isToday: date === todayKey,
+      isMissing,
     };
   });
 
@@ -459,10 +465,21 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   const sessionDistribution7d = computeSessionDistribution([
     { quickSessions: quick7d, shortSessions: short7d, mediumSessions: medium7d, deepSessions: deep7d },
   ]);
-  const completed7dAvg = computeCompletedDayAverage(daily7);
+  const completed7dDays = daily7.filter((d) => !d.isToday);
+  const completed7dAvg =
+    completed7dDays.length > 0
+      ? completed7dDays.reduce((s, d) => s + d.durationMs, 0) / completed7dDays.length
+      : computeCompletedDayAverage(daily7);
   const prev7dAvg = prevDuration7DaysMs / 7;
   const change7dRatio =
     prev7dAvg > 0 ? (completed7dAvg - prev7dAvg) / prev7dAvg : null;
+
+  const dailyLimitMs =
+    meta.dailyLimitMinutes != null && meta.dailyLimitMinutes > 0
+      ? meta.dailyLimitMinutes * 60_000
+      : null;
+  const underLimitStreak = computeUnderGoalStreak(daily30, dailyLimitMs);
+  const limitCompliance30d = computeLimitCompliance(daily30, dailyLimitMs);
 
   return {
     packageName: meta.packageName,
@@ -470,6 +487,8 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
     category: meta.category,
     customCategory: meta.customCategory,
     dailyLimitMinutes: meta.dailyLimitMinutes,
+    underLimitStreak,
+    limitCompliance30d,
     iconUri: meta.iconUri,
     isSystemApp: meta.isSystemApp,
     isLaunchable: meta.isLaunchable,

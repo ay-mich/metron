@@ -230,12 +230,20 @@ export type OverviewData = {
   categories: CategoryTotal[];
 };
 
+export type LimitCompliance = {
+  metDays: number;
+  totalDays: number;
+  ratePercent: number;
+};
+
 export type AppDetailData = {
   packageName: string;
   appName: string;
   category: AppCategory;
   customCategory: AppCategory | null;
   dailyLimitMinutes: number | null;
+  underLimitStreak: number;
+  limitCompliance30d: LimitCompliance | null;
   iconUri: string | null;
   isSystemApp: boolean;
   isLaunchable: boolean;

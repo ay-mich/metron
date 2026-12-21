@@ -307,6 +307,85 @@ export default function AppDetailScreen() {
                     ]}
                   />
                 </View>
+                <View style={styles.budgetStatsRow}>
+                  <View
+                    accessibilityRole="text"
+                    accessibilityLabel={
+                      detail.underLimitStreak > 0
+                        ? `Under-budget streak: ${detail.underLimitStreak} ${detail.underLimitStreak === 1 ? 'day' : 'days'}`
+                        : 'Under-budget streak: 0 days'
+                    }
+                    style={[
+                      styles.budgetStatPill,
+                      {
+                        backgroundColor:
+                          detail.underLimitStreak > 0
+                            ? theme.colors.goodBg
+                            : theme.colors.surfaceTonal,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.budgetStatText,
+                        {
+                          color:
+                            detail.underLimitStreak > 0
+                              ? theme.colors.good
+                              : theme.colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {detail.underLimitStreak > 0
+                        ? `${detail.underLimitStreak}-day streak`
+                        : '0-day streak'}
+                    </Text>
+                  </View>
+
+                  {detail.limitCompliance30d ? (
+                    <View
+                      accessibilityRole="text"
+                      accessibilityLabel={
+                        detail.limitCompliance30d.totalDays > 0
+                          ? `30-day compliance: ${detail.limitCompliance30d.ratePercent} percent, ${detail.limitCompliance30d.metDays} of ${detail.limitCompliance30d.totalDays} completed days under budget`
+                          : '30-day compliance: no completed days recorded yet'
+                      }
+                      style={[
+                        styles.budgetStatPill,
+                        {
+                          backgroundColor:
+                            detail.limitCompliance30d.totalDays === 0
+                              ? theme.colors.surfaceTonal
+                              : detail.limitCompliance30d.ratePercent >= 70
+                              ? theme.colors.goodBg
+                              : detail.limitCompliance30d.ratePercent >= 40
+                              ? theme.colors.warnBg
+                              : theme.colors.dangerBg,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.budgetStatText,
+                          {
+                            color:
+                              detail.limitCompliance30d.totalDays === 0
+                                ? theme.colors.textSecondary
+                                : detail.limitCompliance30d.ratePercent >= 70
+                                ? theme.colors.good
+                                : detail.limitCompliance30d.ratePercent >= 40
+                                ? theme.colors.warn
+                                : theme.colors.danger,
+                          },
+                        ]}
+                      >
+                        {detail.limitCompliance30d.totalDays > 0
+                          ? `30d: ${detail.limitCompliance30d.ratePercent}% (${detail.limitCompliance30d.metDays}/${detail.limitCompliance30d.totalDays}d)`
+                          : '30d: no completed days yet'}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             ) : null}
             <MinutesChipPicker
@@ -521,5 +600,21 @@ const styles = StyleSheet.create({
   budgetFill: {
     height: '100%',
     borderRadius: 999,
+  },
+  budgetStatsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  budgetStatPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  budgetStatText: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });
