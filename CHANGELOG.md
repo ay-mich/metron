@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Per-app under-budget streak and 30-day compliance rate on App Detail, computed from completed recorded days while excluding unrecorded days and incomplete Today.
 - Daily budget hit-rate preview in App Detail and Settings when selecting preset or custom minute budgets, computed over recent completed recorded days while excluding missing days and incomplete Today.
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 

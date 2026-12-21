@@ -30,6 +30,7 @@ import {
   computeBackgroundAudio,
   computeCompletedDayAverage,
   computeGatewayApps,
+  computeLimitCompliance,
   computeMorningRoutine,
   computePeriodChange,
   computePersonalRecords,
@@ -473,12 +474,21 @@ export async function loadAppDetail(packageName: string, now = new Date()): Prom
   const change7dRatio =
     prev7dAvg > 0 ? (completed7dAvg - prev7dAvg) / prev7dAvg : null;
 
+  const dailyLimitMs =
+    meta.dailyLimitMinutes != null && meta.dailyLimitMinutes > 0
+      ? meta.dailyLimitMinutes * 60_000
+      : null;
+  const underLimitStreak = computeUnderGoalStreak(daily30, dailyLimitMs);
+  const limitCompliance30d = computeLimitCompliance(daily30, dailyLimitMs);
+
   return {
     packageName: meta.packageName,
     appName: displayAppName(meta.appName, meta.packageName),
     category: meta.category,
     customCategory: meta.customCategory,
     dailyLimitMinutes: meta.dailyLimitMinutes,
+    underLimitStreak,
+    limitCompliance30d,
     iconUri: meta.iconUri,
     isSystemApp: meta.isSystemApp,
     isLaunchable: meta.isLaunchable,

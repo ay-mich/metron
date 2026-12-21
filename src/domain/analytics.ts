@@ -24,6 +24,7 @@ import type {
   HeatmapRow,
   HourlyTotal,
   InsightItem,
+  LimitCompliance,
   MonthlyTotal,
   MorningRoutineItem,
   OverviewPeriod,
@@ -184,6 +185,35 @@ export function computeUnderGoalStreak(daily: DailyTotal[], dailyGoalMs: number 
     }
   }
   return streak;
+}
+
+/**
+ * Computes 30-day (or window) compliance against a daily budget in ms,
+ * considering only completed recorded days (excluding missing days and incomplete Today).
+ */
+export function computeLimitCompliance(
+  daily: DailyTotal[],
+  dailyLimitMs: number | null
+): LimitCompliance | null {
+  if (dailyLimitMs == null || !Number.isFinite(dailyLimitMs) || dailyLimitMs <= 0) {
+    return null;
+  }
+  const completed = daily.filter((d) => !d.isMissing && !d.isToday);
+  const totalDays = completed.length;
+  if (totalDays === 0) {
+    return { metDays: 0, totalDays: 0, ratePercent: 0 };
+  }
+  let metDays = 0;
+  for (const day of completed) {
+    if (day.durationMs <= dailyLimitMs) {
+      metDays += 1;
+    }
+  }
+  return {
+    metDays,
+    totalDays,
+    ratePercent: Math.round((metDays / totalDays) * 100),
+  };
 }
 
 /**

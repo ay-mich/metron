@@ -237,6 +237,23 @@ test('query service loaders compute overview, day detail, app detail, history, a
   assert.deepEqual(overviewWithWatchlist.watchlist.map((w) => w.packageName), ['com.whatsapp']);
   assert.equal((await db.getAppMeta('com.android.systemui'))?.dailyLimitMinutes, 15);
 
+  // App Detail under-budget streak and 30-day compliance count only completed recorded days (excluding pre-capture missing days and incomplete Today).
+  const budgetedAppDetail = await queries.loadAppDetail('com.whatsapp', now);
+  assert.ok(budgetedAppDetail);
+  assert.equal(budgetedAppDetail.underLimitStreak, 13);
+  assert.deepEqual(budgetedAppDetail.limitCompliance30d, {
+    metDays: 13,
+    totalDays: 13,
+    ratePercent: 100,
+  });
+  const unbudgetedAppDetail = await queries.loadAppDetail('com.android.systemui', now);
+  // Reset com.android.systemui limit to verify null compliance and 0 streak when unbudgeted
+  await db.setAppDailyLimit('com.android.systemui', null);
+  const clearedBudgetAppDetail = await queries.loadAppDetail('com.android.systemui', now);
+  assert.ok(unbudgetedAppDetail && clearedBudgetAppDetail);
+  assert.equal(clearedBudgetAppDetail.underLimitStreak, 0);
+  assert.equal(clearedBudgetAppDetail.limitCompliance30d, null);
+
   // 30d overview insights use recorded day count rather than diluting by 30 calendar days.
   // 14 recorded days (offset -13..0): 420m / 14 = 30m (>= 15m threshold) vs 420m / 30 = 14m (< 15m).
   const twoWeeksAgoKey = dateKey(addDays(today, -10));

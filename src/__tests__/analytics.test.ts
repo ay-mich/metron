@@ -12,6 +12,7 @@ import {
   computeBudgetCompliancePreview,
   computeCompletedDayAverage,
   computeGatewayApps,
+  computeLimitCompliance,
   computeMorningRoutine,
   computePeriodChange,
   computePersonalRecords,
@@ -195,6 +196,29 @@ describe('Completed-Day Averages, Streaks, Weekday Profile & Weekly Rollups', ()
     const rollups = computeWeeklyRollups(sampleDaily);
     assert.equal(rollups.length, 1);
     assert.equal(rollups[0].dailyAverageMs, (13 * HR) / 5);
+  });
+
+  it('computes per-app 30-day limit compliance over completed recorded days only', () => {
+    assert.equal(computeLimitCompliance(sampleDaily, null), null);
+    assert.equal(computeLimitCompliance(sampleDaily, 0), null);
+
+    // Completed recorded days in sampleDaily: 2h, 3h, 4h, 2h, 2h -> 3 of 5 <= 2h = 60%
+    assert.deepEqual(computeLimitCompliance(sampleDaily, 2 * HR), {
+      metDays: 3,
+      totalDays: 5,
+      ratePercent: 60,
+    });
+
+    // Handles zero completed days cleanly without division-by-zero
+    const onlyTodayAndMissing: DailyTotal[] = [
+      { date: '2026-11-23', durationMs: 0, openCount: 0, isToday: false, isMissing: true },
+      { date: '2026-11-24', durationMs: 10 * MIN, openCount: 1, isToday: true, isMissing: false },
+    ];
+    assert.deepEqual(computeLimitCompliance(onlyTodayAndMissing, 30 * MIN), {
+      metDays: 0,
+      totalDays: 0,
+      ratePercent: 0,
+    });
   });
 
   it('previews budget compliance excluding missing days and incomplete Today', () => {
