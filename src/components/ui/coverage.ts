@@ -1,15 +1,16 @@
 import type { CoverageStatus } from '../../domain/types';
+import type { AppTheme } from '../../theme';
 
-export function coverageColor(status: CoverageStatus): string {
+export function coverageColor(status: CoverageStatus, colors: AppTheme['colors']): string {
   switch (status) {
     case 'captured':
-      return '#0F766E';
+      return colors.primary;
     case 'stored':
-      return '#2563EB';
+      return colors.accent;
     case 'partial':
-      return '#D97706';
+      return colors.warn;
     case 'missing':
-      return '#DC2626';
+      return colors.danger;
   }
 }
 

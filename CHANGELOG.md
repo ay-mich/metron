@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Added explicit `accessibilityRole`, `accessibilityState`, and combined `accessibilityLabel` semantics across shared UI primitives (`SegmentedControl`, `PrimaryButton`, `SecondaryButton`, `SectionHeader`, `MinutesChipPicker`), `AppListRow`, `WatchlistCard`, interactive charts (`ActiveSpanTimeline`, `DailyBarChart`, `HourlyBarChart`, `MonthlyTrendChart`, `TimeOfDayHeatmap`, `CategoryBreakdownBar`), and Settings actions.
+- Derived Data Health coverage status colors from `useTheme()` palette tokens and made the 30-day coverage strip interactive with an inline day readout and link to Day Detail.
 
 ### Fixed
 - Updated the SVG selector dependency to use the patched `css-what` parser.
