@@ -179,6 +179,8 @@ export function DailyBarChart({
             </View>
             {onPressDay && !selectedDay.isMissing ? (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Inspect ${selectedDay.date} details`}
                 onPress={() => onPressDay(selectedDay.date)}
                 style={[chartStyles.inspectBtn, { backgroundColor: theme.colors.primary }]}
               >
@@ -375,7 +377,9 @@ export function DailyBarChart({
               key={item.date}
               style={{ flex: 1, height: '100%' }}
               onPress={() => setSelectedDate((prev) => (prev === item.date ? null : item.date))}
+              accessibilityRole="button"
               accessibilityLabel={`${item.date}: ${formatDuration(item.durationMs)}`}
+              accessibilityState={{ selected: selectedDate === item.date }}
             />
           ))}
         </View>

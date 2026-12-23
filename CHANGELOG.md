@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Daily budget hit-rate preview in App Detail and Settings when selecting preset or custom minute budgets, computed over recent completed recorded days while excluding missing days and incomplete Today.
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 
+### Changed
+- Added explicit `accessibilityRole`, `accessibilityState`, and combined `accessibilityLabel` semantics across shared UI primitives (`SegmentedControl`, `PrimaryButton`, `SecondaryButton`, `SectionHeader`, `MinutesChipPicker`), `AppListRow`, `WatchlistCard`, interactive charts (`ActiveSpanTimeline`, `DailyBarChart`, `HourlyBarChart`, `MonthlyTrendChart`, `TimeOfDayHeatmap`, `CategoryBreakdownBar`), and Settings actions.
+
 ### Fixed
 - Updated the SVG selector dependency to use the patched `css-what` parser.
 - Use the installed JDK in Android CI and Kotlin analysis to avoid intermittent Foojay plugin download failures.

@@ -170,7 +170,9 @@ export function HourlyBarChart({
                   key={item.hour}
                   style={{ flex: 1, height: '100%' }}
                   onPress={() => setSelectedHour((prev) => (prev === item.hour ? null : item.hour))}
+                  accessibilityRole="button"
                   accessibilityLabel={`${formatHourLabel(item.hour)}: ${formatDuration(item.durationMs)}`}
+                  accessibilityState={{ selected: selectedHour === item.hour }}
                 />
               ))}
             </View>

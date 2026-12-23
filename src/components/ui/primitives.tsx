@@ -38,9 +38,16 @@ export function SectionHeader({
   const theme = useTheme();
   return (
     <View style={styles.sectionHeader}>
-      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.colors.text }]}>
+        {title}
+      </Text>
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          onPress={onAction}
+          hitSlop={8}
+        >
           <Text style={[styles.sectionAction, { color: theme.colors.primary }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
@@ -74,6 +81,9 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={opt.value}
+            accessibilityRole="button"
+            accessibilityLabel={opt.label}
+            accessibilityState={{ selected: active }}
             style={[
               styles.segment,
               active && {
@@ -162,6 +172,9 @@ export function PrimaryButton({
   return (
     <Pressable
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.primaryBtn,
@@ -180,21 +193,27 @@ export function SecondaryButton({
   label,
   onPress,
   danger = false,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
   danger?: boolean;
+  disabled?: boolean;
 }) {
   const theme = useTheme();
   return (
     <Pressable
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.secondaryBtn,
         {
           backgroundColor: danger ? theme.colors.dangerBg : theme.colors.surface,
           borderColor: danger ? theme.colors.danger : theme.colors.border,
-          opacity: pressed ? 0.8 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         },
       ]}
     >
