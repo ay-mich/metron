@@ -86,7 +86,9 @@ export function TimeOfDayHeatmap({ rows }: { rows: HeatmapRow[] }) {
             return (
               <Pressable
                 key={colIdx}
+                accessibilityRole="button"
                 accessibilityLabel={`${row.label} ${block.label}: average ${formatDuration(ms)}`}
+                accessibilityState={{ selected: isSelected }}
                 onPress={() =>
                   setSelected((prev) =>
                     prev?.row === rowIdx && prev?.col === colIdx ? null : { row: rowIdx, col: colIdx }

@@ -1,0 +1,91 @@
+import {
+  formatDuration,
+  formatPercent,
+  formatSessionDuration,
+  formatSignedDuration,
+  formatWeekdayShort,
+} from '../../domain/time';
+import type { ActiveSpanDay, AppRangeSummary, WatchlistItem } from '../../domain/types';
+
+/**
+ * Formats a compact, screen-reader-friendly summary for an AppListRow pressable.
+ */
+export function formatAppRowAccessibilityLabel(
+  app: AppRangeSummary,
+  showDelta = false
+): string {
+  const parts = [app.appName, formatDuration(app.durationMs), app.category];
+
+  if (showDelta && app.deltaDurationMs != null && Math.abs(app.deltaDurationMs) >= 60_000) {
+    parts.push(formatSignedDuration(app.deltaDurationMs));
+  }
+
+  if (app.openCount > 0) {
+    parts.push(`${app.openCount} ${app.openCount === 1 ? 'open' : 'opens'}`);
+  }
+
+  if (app.avgSessionMs > 0) {
+    parts.push(`${formatSessionDuration(app.avgSessionMs)} avg`);
+  } else if (app.included && app.sharePercent > 0) {
+    parts.push(formatPercent(app.sharePercent));
+  }
+
+  if (app.dailyLimitMinutes != null && app.dailyLimitMinutes > 0) {
+    parts.push(`${formatDuration(app.dailyLimitMinutes * 60_000)} limit`);
+  }
+
+  if (!app.included) {
+    parts.push('Excluded');
+  }
+
+  return parts.join(', ');
+}
+
+/**
+ * Formats a compact, screen-reader-friendly summary for a Today's App Budgets row.
+ */
+export function formatWatchlistRowAccessibilityLabel(item: WatchlistItem): string {
+  const limitMs = item.dailyLimitMinutes * 60_000;
+  const pct = limitMs > 0 ? Math.min(100, Math.round((item.todayDurationMs / limitMs) * 100)) : 0;
+  const over = limitMs > 0 && item.todayDurationMs > limitMs;
+  const status = over ? 'over limit' : `${pct}%`;
+
+  return `${item.appName}, ${formatDuration(item.todayDurationMs)} of ${formatDuration(limitMs)} daily limit, ${status}`;
+}
+
+/**
+ * Formats a minute offset within a local day (`0..1439`) into compact 12-hour clock text.
+ */
+export function formatMinuteOfDayShort(min: number): string {
+  const h = Math.floor(min / 60) % 24;
+  const m = min % 60;
+  const ampm = h >= 12 ? 'p' : 'a';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')}${ampm}`;
+}
+
+/**
+ * Formats a concise combined summary for an Active Day Span timeline row.
+ */
+export function formatActiveSpanDayAccessibilityLabel(
+  day: ActiveSpanDay,
+  weekdayLabel = formatWeekdayShort(day.date)
+): string {
+  if (day.firstMinuteOfDay == null || day.lastMinuteOfDay == null) {
+    return `${weekdayLabel}: no active span recorded`;
+  }
+
+  const parts = [
+    `${weekdayLabel}: ${formatMinuteOfDayShort(day.firstMinuteOfDay)} to ${formatMinuteOfDayShort(day.lastMinuteOfDay)}`,
+  ];
+
+  if (day.overnightBreakMs != null && day.overnightBreakMs > 0) {
+    parts.push(`${formatDuration(day.overnightBreakMs)} overnight`);
+  }
+
+  if (day.lastMinuteOfDay >= 23 * 60) {
+    parts.push('late bedtime');
+  }
+
+  return parts.join(', ');
+}

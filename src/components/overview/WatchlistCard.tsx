@@ -4,6 +4,7 @@ import { formatDuration } from '../../domain/time';
 import type { WatchlistItem } from '../../domain/types';
 import { useTheme } from '../../theme';
 import { AppIcon, Card } from '../ui';
+import { formatWatchlistRowAccessibilityLabel } from '../ui/accessibility';
 
 export function WatchlistCard({
   watchlist,
@@ -31,6 +32,8 @@ export function WatchlistCard({
           return (
             <Pressable
               key={item.packageName}
+              accessibilityRole="button"
+              accessibilityLabel={formatWatchlistRowAccessibilityLabel(item)}
               onPress={() => onPressApp(item.packageName)}
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
             >
@@ -108,6 +111,7 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   track: {
     height: 5,

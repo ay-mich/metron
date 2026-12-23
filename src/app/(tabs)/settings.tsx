@@ -266,6 +266,13 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={
+            refreshing
+              ? 'Refreshing usage stats'
+              : 'Refresh now, incrementally refresh today and recent days'
+          }
+          accessibilityState={{ disabled: busy }}
           onPress={() => void refresh()}
           style={({ pressed }) => [
             styles.row,
@@ -288,6 +295,8 @@ export default function SettingsTabScreen() {
       <Text style={[styles.groupLabel, { color: theme.colors.textMuted }]}>DATA & DIAGNOSTICS</Text>
       <Card style={styles.groupCard}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Data health and refresh history, 30-day capture coverage and background refresh history"
           onPress={() => router.push('/data-health')}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.65 }]}
         >
@@ -305,6 +314,9 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Export CSV, share all stored daily usage rows for spreadsheets"
+          accessibilityState={{ disabled: busy }}
           onPress={() => void handleExport()}
           style={({ pressed }) => [
             styles.row,
@@ -324,6 +336,9 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Backup JSON, export all usage history or choose a date range"
+          accessibilityState={{ disabled: busy }}
           onPress={() => Alert.alert('Backup JSON', 'Choose which usage dates to export.', [
             { text: 'Cancel', style: 'cancel' },
             {
@@ -371,24 +386,43 @@ export default function SettingsTabScreen() {
                   start: `${new Date().getFullYear()}-01-01`,
                   end: lastNDays(1)[0],
                 },
-              ].map((preset) => (
-                <Pressable
-                  key={preset.label}
-                  disabled={busy}
-                  onPress={() => {
-                    setBackupStart(preset.start);
-                    setBackupEnd(preset.end);
-                  }}
-                  style={[
-                    styles.rangePresetChip,
-                    { backgroundColor: theme.colors.surfaceTonal },
-                  ]}
-                >
-                  <Text style={[styles.rangePresetText, { color: theme.colors.text }]}>
-                    {preset.label}
-                  </Text>
-                </Pressable>
-              ))}
+              ].map((preset) => {
+                const selected = backupStart === preset.start && backupEnd === preset.end;
+                return (
+                  <Pressable
+                    key={preset.label}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={preset.label}
+                    accessibilityState={{ selected, disabled: busy }}
+                    onPress={() => {
+                      setBackupStart(preset.start);
+                      setBackupEnd(preset.end);
+                    }}
+                    style={[
+                      styles.rangePresetChip,
+                      {
+                        backgroundColor: selected
+                          ? theme.colors.primaryContainer
+                          : theme.colors.surfaceTonal,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.rangePresetText,
+                        {
+                          color: selected
+                            ? theme.colors.onPrimaryContainer
+                            : theme.colors.text,
+                        },
+                      ]}
+                    >
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <View style={styles.backupRangeFields}>
               {[
@@ -413,12 +447,24 @@ export default function SettingsTabScreen() {
               ))}
             </View>
             <View style={styles.backupRangeActions}>
-              <Pressable disabled={busy} onPress={() => void handleJsonBackup(true)}>
+              <Pressable
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={exporting ? 'Preparing export' : 'Export date range'}
+                accessibilityState={{ disabled: busy }}
+                onPress={() => void handleJsonBackup(true)}
+              >
                 <Text style={[styles.rowTitle, { color: theme.colors.primary }]}>
                   {exporting ? 'Preparing export…' : 'Export date range'}
                 </Text>
               </Pressable>
-              <Pressable disabled={busy} onPress={() => setShowBackupRange(false)}>
+              <Pressable
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel date range backup"
+                accessibilityState={{ disabled: busy }}
+                onPress={() => setShowBackupRange(false)}
+              >
                 <Text style={[styles.rowTitle, { color: theme.colors.textMuted }]}>Cancel</Text>
               </Pressable>
             </View>
@@ -427,6 +473,13 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={
+            restoring
+              ? 'Restoring backup'
+              : 'Restore JSON, import a previously exported JSON backup'
+          }
+          accessibilityState={{ disabled: busy }}
           onPress={() => void handleJsonRestore()}
           style={({ pressed }) => [
             styles.row,
@@ -448,6 +501,9 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Rebuild from Android, re-import all available days while keeping app preferences"
+          accessibilityState={{ disabled: busy }}
           onPress={() => {
             Alert.alert(
               'Rebuild aggregates?',
@@ -477,6 +533,9 @@ export default function SettingsTabScreen() {
 
         <Pressable
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Reset local data, clear SQLite history, preferences, and cached exports"
+          accessibilityState={{ disabled: busy }}
           onPress={() => {
             Alert.alert(
               'Reset all local data?',
@@ -609,6 +668,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     marginTop: 4,
+    fontVariant: ['tabular-nums'],
   },
   privacyRow: {
     flexDirection: 'row',

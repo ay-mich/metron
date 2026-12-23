@@ -2,6 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatDuration, formatWeekdayShort } from '../../domain/time';
 import type { ActiveSpanDay } from '../../domain/types';
 import { useTheme } from '../../theme';
+import {
+  formatActiveSpanDayAccessibilityLabel,
+  formatMinuteOfDayShort,
+} from '../ui/accessibility';
 import { chartStyles } from './scale';
 
 export function ActiveSpanTimeline({
@@ -16,14 +20,6 @@ export function ActiveSpanTimeline({
   if (!hasAny) {
     return null;
   }
-
-  const formatMinute = (min: number) => {
-    const h = Math.floor(min / 60) % 24;
-    const m = min % 60;
-    const ampm = h >= 12 ? 'p' : 'a';
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return `${h12}:${String(m).padStart(2, '0')}${ampm}`;
-  };
 
   return (
     <View
@@ -73,7 +69,13 @@ export function ActiveSpanTimeline({
         const lateBedtime = endMin != null && endMin >= 23 * 60;
 
         return (
-          <View key={d.date} style={styles.spanRow}>
+          <View
+            key={d.date}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={formatActiveSpanDayAccessibilityLabel(d)}
+            style={styles.spanRow}
+          >
             <Text style={[chartStyles.hmRowLabel, { color: theme.colors.textSecondary }]}>
               {formatWeekdayShort(d.date)}
             </Text>
@@ -94,7 +96,7 @@ export function ActiveSpanTimeline({
               </View>
               {startMin != null && endMin != null ? (
                 <Text style={[styles.spanTimeHint, { color: theme.colors.textMuted }]}>
-                  {formatMinute(startMin)} – {formatMinute(endMin)}
+                  {formatMinuteOfDayShort(startMin)} – {formatMinuteOfDayShort(endMin)}
                   {d.overnightBreakMs ? ` · ${formatDuration(d.overnightBreakMs)} overnight` : ''}
                 </Text>
               ) : null}
@@ -142,5 +144,6 @@ const styles = StyleSheet.create({
   spanTimeHint: {
     fontSize: 10.5,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
 });

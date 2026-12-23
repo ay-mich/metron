@@ -10,6 +10,7 @@ import {
 import type { AppRangeSummary } from '../../domain/types';
 import { CATEGORY_COLORS, useTheme } from '../../theme';
 import { AppIcon } from './AppIcon';
+import { formatAppRowAccessibilityLabel } from './accessibility';
 
 export const AppListRow = memo(function AppListRow({
   app,
@@ -32,9 +33,12 @@ export const AppListRow = memo(function AppListRow({
   const barColor = CATEGORY_COLORS[app.category] ?? theme.colors.primary;
   const deltaMs = app.deltaDurationMs;
   const showDeltaPill = showDelta && deltaMs != null && Math.abs(deltaMs) >= 60_000;
+  const rowAccessibilityLabel = formatAppRowAccessibilityLabel(app, showDelta);
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rowAccessibilityLabel}
       style={({ pressed }) => [
         styles.appRow,
         {
@@ -185,5 +189,6 @@ const styles = StyleSheet.create({
   deltaBadgeText: {
     fontSize: 11,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -85,6 +85,7 @@ export function MinutesChipPicker({
               key={opt.label}
               disabled={disabled}
               accessibilityRole="button"
+              accessibilityLabel={opt.label}
               accessibilityState={{ selected: active, disabled }}
               onPress={() => {
                 setError(null);
@@ -114,7 +115,11 @@ export function MinutesChipPicker({
         <Pressable
           disabled={disabled}
           accessibilityRole="button"
-          accessibilityLabel={`Custom ${inputAccessibilityLabel}`}
+          accessibilityLabel={
+            isCustomActive
+              ? `Custom ${inputAccessibilityLabel}, ${formatDuration(value * 60_000)}`
+              : `Custom ${inputAccessibilityLabel}`
+          }
           accessibilityState={{ selected: isCustomActive || editingCustom, disabled }}
           onPress={handleToggleCustom}
           style={[
@@ -168,6 +173,7 @@ export function MinutesChipPicker({
           <Pressable
             disabled={disabled}
             accessibilityRole="button"
+            accessibilityLabel="Save"
             accessibilityState={{ disabled }}
             onPress={handleSaveCustom}
             style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]}
@@ -177,7 +183,14 @@ export function MinutesChipPicker({
         </View>
       ) : null}
 
-      {error ? <Text style={[styles.error, { color: theme.colors.danger }]}>{error}</Text> : null}
+      {error ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.error, { color: theme.colors.danger }]}
+        >
+          {error}
+        </Text>
+      ) : null}
 
       {previewText ? (
         <Text

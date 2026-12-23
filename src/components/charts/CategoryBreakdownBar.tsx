@@ -42,6 +42,7 @@ export function CategoryBreakdownBar({
           onSelectCategory ? (
             <Pressable
               key={cat.category}
+              accessibilityRole="button"
               accessibilityLabel={`Filter apps by ${cat.category}`}
               onPress={() => onSelectCategory(cat.category)}
               style={({ pressed }) => ({
@@ -68,6 +69,7 @@ export function CategoryBreakdownBar({
           onSelectCategory ? (
             <Pressable
               key={cat.category}
+              accessibilityRole="button"
               accessibilityLabel={`Filter apps by ${cat.category}`}
               onPress={() => onSelectCategory(cat.category)}
               style={({ pressed }) => [chartStyles.legendItem, pressed && { opacity: 0.65 }]}

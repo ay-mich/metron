@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Frozen `v1.0.0` (schema v8) JSON backup compatibility fixture and restore regression tests covering full query-loader restoration, minimal backups, and non-destructive merge restores.
 
 ### Changed
+- Added explicit `accessibilityRole`, `accessibilityState`, and combined `accessibilityLabel` semantics across shared UI primitives (`SegmentedControl`, `PrimaryButton`, `SecondaryButton`, `SectionHeader`, `MinutesChipPicker`), `AppListRow`, `WatchlistCard`, interactive charts (`ActiveSpanTimeline`, `DailyBarChart`, `HourlyBarChart`, `MonthlyTrendChart`, `TimeOfDayHeatmap`, `CategoryBreakdownBar`), and Settings actions.
 - Derived Data Health coverage status colors from `useTheme()` palette tokens and made the 30-day coverage strip interactive with an inline day readout and link to Day Detail.
 
 ### Fixed

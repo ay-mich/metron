@@ -56,7 +56,9 @@ export function MonthlyTrendChart({ months }: { months: MonthlyTotal[] }) {
           return (
             <Pressable
               key={m.month}
+              accessibilityRole="button"
               accessibilityLabel={`${m.month}: ${formatDuration(m.dailyAverageMs)} per day`}
+              accessibilityState={{ selected: isSelected }}
               onPress={() => setSelectedMonth((prev) => (prev === m.month ? null : m.month))}
               style={[chartStyles.wdCol, { opacity }]}
             >
