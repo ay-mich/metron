@@ -169,11 +169,23 @@ test('query service loaders compute overview, day detail, app detail, history, a
   assert.equal(recentDaily[recentDaily.length - 2].durationMs, 60 * MIN);
 
   const yesterdayKey = dateKey(addDays(today, -1));
-  const dayDetail = await queries.loadDayDetail(yesterdayKey);
+  const dayDetail = await queries.loadDayDetail(yesterdayKey, now);
   assert.equal(dayDetail.apps.length, 1);
   assert.equal(dayDetail.apps[0].packageName, 'com.whatsapp');
+  assert.deepEqual(dayDetail.categories, [
+    { category: 'Social', durationMs: 60 * MIN, sharePercent: 100, appCount: 1 },
+  ]);
+  assert.equal(dayDetail.dailyGoalMs, 90 * MIN);
+  // 12 recorded completed days in the trailing 14-day window (-13..-2) at 60m each; 2 missing days excluded.
+  assert.equal(dayDetail.baseline14dAvgMs, 60 * MIN);
   assert.equal(dayDetail.hourly[20].durationMs, 40 * MIN);
   assert.equal(dayDetail.device.unlockCount, 12);
+
+  // Earliest seeded day has no completed baseline days in its trailing 14-day window.
+  const oldestSeededKey = dateKey(addDays(today, -13));
+  const oldestDayDetail = await queries.loadDayDetail(oldestSeededKey, now);
+  assert.equal(oldestDayDetail.baseline14dAvgMs, null);
+  assert.equal(oldestDayDetail.dailyGoalMs, 90 * MIN);
 
   const history = await queries.loadHistoryRange(dateKey(addDays(today, -6)), dateKey(today), now);
   const selectsBeforeCachedHistory = sqlSelectCount;
@@ -267,4 +279,66 @@ test('query service loaders compute overview, day detail, app detail, history, a
   const lateNightInsight = overview30d.insights.find((i) => i.id === 'late-night');
   assert.ok(lateNightInsight, 'Expected late-night insight when dividing by recorded days');
   assert.ok(lateNightInsight.title.includes('30m/night'));
+
+  // Day Detail with multiple categories, unset daily goal, and empty day edge cases.
+  const multiCatKey = dateKey(addDays(today, -20));
+  await db.saveDaySnapshots([{
+    date: multiCatKey,
+    apps: [
+      {
+        packageName: 'com.whatsapp',
+        appName: 'WhatsApp',
+        isSystemApp: false,
+        isLaunchable: true,
+        category: 'Social',
+        iconUri: null,
+        durationMs: 45 * MIN,
+        openCount: 4,
+        lastUsedAt: now.getTime(),
+      },
+      {
+        packageName: 'com.Slack',
+        appName: 'Slack',
+        isSystemApp: false,
+        isLaunchable: true,
+        category: 'Productivity',
+        iconUri: null,
+        durationMs: 15 * MIN,
+        openCount: 2,
+        lastUsedAt: now.getTime(),
+      },
+      {
+        packageName: 'com.android.systemui',
+        appName: 'System UI',
+        isSystemApp: true,
+        isLaunchable: false,
+        category: 'Utilities',
+        iconUri: null,
+        durationMs: 20 * MIN,
+        openCount: 0,
+        lastUsedAt: null,
+      },
+    ],
+    hourly: [],
+    coverage: {
+      date: multiCatKey,
+      status: 'captured',
+      source: 'android_usage_events',
+      rowCount: 3,
+      totalDurationMs: 80 * MIN,
+      refreshedAt: now.getTime(),
+    },
+  }]);
+  const multiCatDay = await queries.loadDayDetail(multiCatKey, now);
+  assert.equal(multiCatDay.dailyGoalMs, null);
+  assert.deepEqual(multiCatDay.categories, [
+    { category: 'Social', durationMs: 45 * MIN, sharePercent: 75, appCount: 1 },
+    { category: 'Productivity', durationMs: 15 * MIN, sharePercent: 25, appCount: 1 },
+  ]);
+
+  const emptyDay = await queries.loadDayDetail(dateKey(addDays(today, -25)), now);
+  assert.deepEqual(emptyDay.apps, []);
+  assert.deepEqual(emptyDay.categories, []);
+  assert.equal(emptyDay.dailyGoalMs, null);
+  assert.equal(emptyDay.baseline14dAvgMs, null);
 });
