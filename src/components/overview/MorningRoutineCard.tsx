@@ -4,6 +4,7 @@ import { formatDuration, formatPercent } from '../../domain/time';
 import type { MorningRoutineItem } from '../../domain/types';
 import { useTheme } from '../../theme';
 import { AppIcon, Card } from '../ui';
+import { formatMorningRoutineAccessibilityLabel } from '../ui/accessibility';
 
 export function MorningRoutineCard({
   items,
@@ -29,8 +30,10 @@ export function MorningRoutineCard({
         {items.slice(0, 3).map((m) => (
           <Pressable
             key={m.packageName}
+            accessibilityRole="button"
+            accessibilityLabel={formatMorningRoutineAccessibilityLabel(m)}
             onPress={() => onPressApp(m.packageName)}
-            style={styles.flowRow}
+            style={({ pressed }) => [styles.flowRow, pressed && { opacity: 0.7 }]}
           >
             <AppIcon
               appName={m.appName}
@@ -75,5 +78,6 @@ const styles = StyleSheet.create({
   flowStat: {
     fontSize: 12.5,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });
