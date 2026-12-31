@@ -272,7 +272,10 @@ export type AppDetailData = {
 export type DayDetailData = {
   date: string;
   apps: AppRangeSummary[];
+  categories: CategoryTotal[];
   hourly: HourlyTotal[];
+  dailyGoalMs: number | null;
+  baseline14dAvgMs: number | null;
   device: {
     screenOpenCount: number;
     unlockCount: number;

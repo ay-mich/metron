@@ -23,6 +23,7 @@ import {
   computeTimeBlockHeatmap,
   computeTimeCostLabel,
   computeTopTransitions,
+  computeTrailingCompletedAverage,
   computeUnderGoalStreak,
   computeWeekdayProfile,
   computeWeeklyRollups,
@@ -421,5 +422,25 @@ describe('Behavioral Signals (Sessions, Gateways, Chains, Morning, Audio, Record
     assert.equal(records.lightestDay?.date, '2026-11-23');
     assert.equal(records.longestBreak?.durationMs, 140 * MIN);
     assert.equal(records.earliestPutdown?.date, '2026-11-23');
+  });
+
+  it('computes trailing completed average while ignoring missing days and incomplete Today', () => {
+    assert.equal(computeTrailingCompletedAverage([]), null);
+    assert.equal(
+      computeTrailingCompletedAverage([
+        { date: '2026-11-23', durationMs: 0, openCount: 0, isMissing: true, isToday: false },
+        { date: '2026-11-24', durationMs: 10 * MIN, openCount: 1, isMissing: false, isToday: true },
+      ]),
+      null
+    );
+    assert.equal(
+      computeTrailingCompletedAverage([
+        { date: '2026-11-21', durationMs: 0, openCount: 0, isMissing: true, isToday: false },
+        { date: '2026-11-22', durationMs: 60 * MIN, openCount: 4, isMissing: false, isToday: false },
+        { date: '2026-11-23', durationMs: 120 * MIN, openCount: 8, isMissing: false, isToday: false },
+        { date: '2026-11-24', durationMs: 5 * MIN, openCount: 1, isMissing: false, isToday: true },
+      ]),
+      90 * MIN
+    );
   });
 });
