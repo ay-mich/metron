@@ -1,4 +1,5 @@
 import type { AppCategory } from '../../modules/metron-usage-stats/src/MetronUsageStats.types';
+import { backupDateRange, type BackupDateRange } from '../domain/backupFormat';
 import { PACKAGE_FILTER_SQL } from '../domain/filters';
 import type {
   CoverageStatus,
@@ -88,10 +89,18 @@ function mapUsageRow(row: RawUsageDbRow): UsageRow {
   };
 }
 
-function includedPackageExprSql(): string {
+function includedPackageExprSql(normalizedExpr = 'normalized'): string {
   const { excludedNames, excludedPrefixes, excludedFragments } = PACKAGE_FILTER_SQL;
+  const prefixes =
+    normalizedExpr === 'normalized'
+      ? excludedPrefixes
+      : excludedPrefixes.replaceAll('normalized', normalizedExpr);
+  const fragments =
+    normalizedExpr === 'normalized'
+      ? excludedFragments
+      : excludedFragments.replaceAll('normalized', normalizedExpr);
   return `COALESCE(app_preferences.included, NOT (
-    normalized IN (${excludedNames}) OR ${excludedPrefixes} OR ${excludedFragments}
+    ${normalizedExpr} IN (${excludedNames}) OR ${prefixes} OR ${fragments}
     OR (COALESCE(apps.is_system, 0) = 1 AND COALESCE(apps.is_launchable, 1) != 1)
   )) = 1`;
 }
@@ -113,11 +122,27 @@ export async function getUsageRowsBetween(startDate: string, endDate: string): P
 
 export async function streamAllUsageRows(
   onPage: (rows: UsageRow[]) => Promise<void>,
-  pageSize = 256
+  pageSize = 256,
+  options?: {
+    range?: BackupDateRange;
+    includedOnly?: boolean;
+  }
 ): Promise<number> {
+  const validatedRange = options?.range
+    ? backupDateRange(options.range.startDate, options.range.endDate)
+    : null;
+  const startDate = validatedRange?.startDate ?? '0000-00-00';
+  const endDate = validatedRange?.endDate ?? '9999-99-99';
+  const includedOnly = options?.includedOnly === true;
+
   await initDatabase();
   const db = await getDatabase();
   let totalRows = 0;
+
+  const includedFilterSql = includedOnly
+    ? `AND ${includedPackageExprSql('LOWER(daily_usage.package_name)')}`
+    : '';
+  const includedBindings = includedOnly ? PACKAGE_FILTER_SQL.bindings : [];
 
   await db.withExclusiveTransactionAsync(async (snapshot) => {
     let cursorDate: string | null = null;
@@ -126,19 +151,21 @@ export async function streamAllUsageRows(
       const rows: RawUsageDbRow[] = cursorDate == null
         ? await snapshot.getAllAsync<RawUsageDbRow>(
             `${USAGE_ROW_SELECT}
-             WHERE daily_usage.date >= '0000-00-00' AND daily_usage.date <= '9999-99-99'
+             WHERE daily_usage.date >= ? AND daily_usage.date <= ?
+               ${includedFilterSql}
              ORDER BY daily_usage.date DESC, daily_usage.package_name ASC
              LIMIT ?`,
-            [pageSize]
+            [startDate, endDate, ...includedBindings, pageSize]
           )
         : await snapshot.getAllAsync<RawUsageDbRow>(
             `${USAGE_ROW_SELECT}
-             WHERE daily_usage.date >= '0000-00-00' AND daily_usage.date <= '9999-99-99'
+             WHERE daily_usage.date >= ? AND daily_usage.date <= ?
+               ${includedFilterSql}
                AND (daily_usage.date < ?
                     OR (daily_usage.date = ? AND daily_usage.package_name > ?))
              ORDER BY daily_usage.date DESC, daily_usage.package_name ASC
              LIMIT ?`,
-            [cursorDate, cursorDate, cursorPackage, pageSize]
+            [startDate, endDate, ...includedBindings, cursorDate, cursorDate, cursorPackage, pageSize]
           );
 
       if (rows.length === 0) break;
