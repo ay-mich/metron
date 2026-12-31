@@ -4,6 +4,10 @@ import { formatPercent } from '../../domain/time';
 import type { GatewayAppItem, HabitChainItem } from '../../domain/types';
 import { useTheme } from '../../theme';
 import { AppIcon, Card } from '../ui';
+import {
+  formatGatewayAppAccessibilityLabel,
+  formatHabitChainAppAccessibilityLabel,
+} from '../ui/accessibility';
 
 export function HabitFlowsCard({
   gatewayApps,
@@ -35,8 +39,10 @@ export function HabitFlowsCard({
             {gatewayApps.slice(0, 3).map((g) => (
               <Pressable
                 key={g.packageName}
+                accessibilityRole="button"
+                accessibilityLabel={formatGatewayAppAccessibilityLabel(g)}
                 onPress={() => onPressApp(g.packageName)}
-                style={styles.flowRow}
+                style={({ pressed }) => [styles.flowRow, pressed && { opacity: 0.7 }]}
               >
                 <AppIcon
                   appName={g.appName}
@@ -64,14 +70,32 @@ export function HabitFlowsCard({
           <View style={{ gap: 7 }}>
             {habitChains.slice(0, 4).map((c) => (
               <View key={`${c.fromPackage}-${c.toPackage}`} style={styles.flowRow}>
-                <Text style={[styles.chainApp, { color: theme.colors.text }]} numberOfLines={1}>
-                  {c.fromAppName}
-                </Text>
-                <ArrowRight size={13} color={theme.colors.textMuted} />
-                <Text style={[styles.chainApp, { color: theme.colors.text }]} numberOfLines={1}>
-                  {c.toAppName}
-                </Text>
-                <Text style={[styles.flowStat, { color: theme.colors.primary, marginLeft: 'auto' }]}>
+                <View style={styles.chainApps}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={formatHabitChainAppAccessibilityLabel(c, 'from')}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    onPress={() => onPressApp(c.fromPackage)}
+                    style={({ pressed }) => [styles.chainAppBtn, pressed && { opacity: 0.7 }]}
+                  >
+                    <Text style={[styles.chainApp, { color: theme.colors.text }]} numberOfLines={1}>
+                      {c.fromAppName}
+                    </Text>
+                  </Pressable>
+                  <ArrowRight size={13} color={theme.colors.textMuted} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={formatHabitChainAppAccessibilityLabel(c, 'to')}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    onPress={() => onPressApp(c.toPackage)}
+                    style={({ pressed }) => [styles.chainAppBtn, pressed && { opacity: 0.7 }]}
+                  >
+                    <Text style={[styles.chainApp, { color: theme.colors.text }]} numberOfLines={1}>
+                      {c.toAppName}
+                    </Text>
+                  </Pressable>
+                </View>
+                <Text style={[styles.flowStat, { color: theme.colors.primary }]}>
                   {c.count}×
                 </Text>
               </View>
@@ -110,13 +134,24 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '600',
   },
+  chainApps: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  chainAppBtn: {
+    flexShrink: 1,
+    maxWidth: '45%',
+  },
   chainApp: {
     fontSize: 13,
     fontWeight: '600',
-    maxWidth: '40%',
   },
   flowStat: {
     fontSize: 12.5,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

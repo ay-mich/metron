@@ -9,9 +9,15 @@ import {
 import type {
   ActiveSpanDay,
   AppRangeSummary,
+  BackgroundAudioItem,
+  DailyTotal,
+  GatewayAppItem,
+  HabitChainItem,
+  MorningRoutineItem,
   WatchlistItem,
   WeekdayProfileItem,
 } from '../../domain/types';
+
 
 const WEEKDAY_FULL_NAMES = [
   'Monday',
@@ -134,4 +140,59 @@ export function formatPersonalBestAccessibilityLabel(
   dateLabel = formatFullDate(date)
 ): string {
   return `${label}: ${valueText} on ${dateLabel}, open day detail`;
+}
+
+/**
+ * Formats a compact, screen-reader-friendly summary for a BackgroundAudioCard row.
+ */
+export function formatBackgroundAudioAccessibilityLabel(item: BackgroundAudioItem): string {
+  return `${item.appName}, ${formatDuration(item.bgServiceMs)} screen-off`;
+}
+
+/**
+ * Formats a compact, screen-reader-friendly summary for a HabitFlowsCard gateway app row.
+ */
+export function formatGatewayAppAccessibilityLabel(item: GatewayAppItem): string {
+  return `${item.appName}, ${item.gatewayOpens} ${
+    item.gatewayOpens === 1 ? 'time' : 'times'
+  } after unlock, ${formatPercent(item.sharePercent)}`;
+}
+
+/**
+ * Formats a screen-reader-friendly label for either app button in a HabitFlowsCard chain row.
+ */
+export function formatHabitChainAppAccessibilityLabel(
+  item: HabitChainItem,
+  endpoint: 'from' | 'to'
+): string {
+  const countLabel = `${item.count} ${item.count === 1 ? 'time' : 'times'}`;
+  if (endpoint === 'from') {
+    return `${item.fromAppName}, jumped to ${item.toAppName} ${countLabel}`;
+  }
+  return `${item.toAppName}, opened from ${item.fromAppName} ${countLabel}`;
+}
+
+/**
+ * Formats a compact, screen-reader-friendly summary for a MorningRoutineCard row.
+ */
+export function formatMorningRoutineAccessibilityLabel(item: MorningRoutineItem): string {
+  return `${item.appName}, ${formatDuration(item.morningMs)} in first 30 minutes, ${formatPercent(
+    item.sharePercent
+  )}`;
+}
+
+/**
+ * Formats a compact, screen-reader-friendly summary for a History Daily Breakdown row.
+ */
+export function formatHistoryDayRowAccessibilityLabel(day: DailyTotal): string {
+  const dayLabel = `${formatFullDate(day.date)}${day.isToday ? ' (Today)' : ''}`;
+  if (day.isMissing) {
+    return `${dayLabel}, No data`;
+  }
+  if (day.openCount > 0) {
+    return `${dayLabel}, ${formatDuration(day.durationMs)}, ${day.openCount} ${
+      day.openCount === 1 ? 'app open' : 'app opens'
+    }`;
+  }
+  return `${dayLabel}, ${formatDuration(day.durationMs)}, Recorded`;
 }

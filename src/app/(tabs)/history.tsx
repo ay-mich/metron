@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,10 +13,12 @@ import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react-native';
 import {
   AppListRow,
   Card,
+  SecondaryButton,
   SectionHeader,
   SegmentedControl,
   StatTile,
 } from '../../components/ui';
+import { formatHistoryDayRowAccessibilityLabel } from '../../components/ui/accessibility';
 import {
   ActiveSpanTimeline,
   CategoryBreakdownBar,
@@ -55,7 +58,9 @@ export default function HistoryTabScreen() {
   const [preset, setPreset] = useState<WindowPreset>('14');
   const [pageOffset, setPageOffset] = useState(0);
   const [data, setData] = useState<HistoryRangeData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   const windowDays = Number(preset);
 
@@ -72,6 +77,7 @@ export default function HistoryTabScreen() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     setError(null);
     loadHistoryRange(startDate, endDate)
       .then((result) => {
@@ -79,11 +85,14 @@ export default function HistoryTabScreen() {
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load history.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [startDate, endDate, dataVersion]);
+  }, [startDate, endDate, dataVersion, reloadNonce]);
 
   const canGoForward = pageOffset > 0;
   const maxAppMs = data?.topApps[0]?.durationMs ?? 0;
@@ -126,9 +135,10 @@ export default function HistoryTabScreen() {
         ]}
       >
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous period"
           onPress={() => setPageOffset((p) => p + 1)}
           style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.6 }]}
-          accessibilityLabel="Previous period"
         >
           <ChevronLeft size={20} color={theme.colors.text} />
         </Pressable>
@@ -138,7 +148,12 @@ export default function HistoryTabScreen() {
             {formatShortDate(startDate)} – {formatShortDate(endDate)}
           </Text>
           {pageOffset > 0 ? (
-            <Pressable onPress={() => setPageOffset(0)} hitSlop={6}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Jump to current"
+              onPress={() => setPageOffset(0)}
+              hitSlop={6}
+            >
               <Text style={[styles.jumpToday, { color: theme.colors.primary }]}>Jump to current</Text>
             </Pressable>
           ) : data?.oldestStoredDate ? (
@@ -149,6 +164,9 @@ export default function HistoryTabScreen() {
         </View>
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next period"
+          accessibilityState={{ disabled: !canGoForward }}
           disabled={!canGoForward}
           onPress={() => setPageOffset((p) => Math.max(0, p - 1))}
           style={({ pressed }) => [
@@ -156,7 +174,6 @@ export default function HistoryTabScreen() {
             !canGoForward && { opacity: 0.25 },
             pressed && canGoForward && { opacity: 0.6 },
           ]}
-          accessibilityLabel="Next period"
         >
           <ChevronRight size={20} color={theme.colors.text} />
         </Pressable>
@@ -164,11 +181,26 @@ export default function HistoryTabScreen() {
 
       {error ? (
         <Card>
-          <Text style={{ color: theme.colors.danger, fontSize: 14 }}>{error}</Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.errorText, { color: theme.colors.danger }]}
+          >
+            {error}
+          </Text>
+          <View style={styles.retryWrap}>
+            <SecondaryButton label="Retry" onPress={() => setReloadNonce((n) => n + 1)} />
+          </View>
         </Card>
       ) : null}
 
-      {data ? (
+      {loading && !data ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator
+            color={theme.colors.primary}
+            accessibilityLabel="Loading history"
+          />
+        </View>
+      ) : data ? (
         <>
           <View style={styles.statGrid}>
             <StatTile label="Total" value={formatDuration(data.totalDurationMs)} />
@@ -324,6 +356,8 @@ export default function HistoryTabScreen() {
               .map((day, idx) => (
                 <Pressable
                   key={day.date}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatHistoryDayRowAccessibilityLabel(day)}
                   onPress={() =>
                     router.push({ pathname: '/day/[date]', params: { date: day.date } })
                   }
@@ -357,6 +391,12 @@ export default function HistoryTabScreen() {
               ))}
           </Card>
         </>
+      ) : !error ? (
+        <Card>
+          <Text style={{ color: theme.colors.textMuted, fontSize: 14 }}>
+            No history available for this period.
+          </Text>
+        </Card>
       ) : null}
     </ScrollView>
   );
@@ -369,6 +409,16 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 32,
+  },
+  loadingWrap: {
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 14,
+  },
+  retryWrap: {
+    marginTop: 10,
   },
   stepper: {
     flexDirection: 'row',
@@ -394,6 +444,7 @@ const styles = StyleSheet.create({
   stepRange: {
     fontSize: 15,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   jumpToday: {
     fontSize: 12,
@@ -403,6 +454,7 @@ const styles = StyleSheet.create({
   oldestHint: {
     fontSize: 11,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   statGrid: {
     flexDirection: 'row',
@@ -425,6 +477,7 @@ const styles = StyleSheet.create({
   rowSub: {
     fontSize: 12,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   rowValue: {
     fontSize: 14,

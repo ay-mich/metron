@@ -1,11 +1,18 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Headphones } from 'lucide-react-native';
 import { formatDuration } from '../../domain/time';
 import type { BackgroundAudioItem } from '../../domain/types';
 import { useTheme } from '../../theme';
 import { AppIcon, Card } from '../ui';
+import { formatBackgroundAudioAccessibilityLabel } from '../ui/accessibility';
 
-export function BackgroundAudioCard({ items }: { items: BackgroundAudioItem[] }) {
+export function BackgroundAudioCard({
+  items,
+  onPressApp,
+}: {
+  items: BackgroundAudioItem[];
+  onPressApp: (packageName: string) => void;
+}) {
   const theme = useTheme();
   if (items.length === 0) {
     return null;
@@ -21,7 +28,13 @@ export function BackgroundAudioCard({ items }: { items: BackgroundAudioItem[] })
       </View>
       <View style={{ gap: 8 }}>
         {items.slice(0, 3).map((b) => (
-          <View key={b.packageName} style={styles.flowRow}>
+          <Pressable
+            key={b.packageName}
+            accessibilityRole="button"
+            accessibilityLabel={formatBackgroundAudioAccessibilityLabel(b)}
+            onPress={() => onPressApp(b.packageName)}
+            style={({ pressed }) => [styles.flowRow, pressed && { opacity: 0.7 }]}
+          >
             <AppIcon
               appName={b.appName}
               packageName={b.packageName}
@@ -34,7 +47,7 @@ export function BackgroundAudioCard({ items }: { items: BackgroundAudioItem[] })
             <Text style={[styles.flowStat, { color: theme.colors.textSecondary }]}>
               {formatDuration(b.bgServiceMs)}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
     </Card>
@@ -65,5 +78,6 @@ const styles = StyleSheet.create({
   flowStat: {
     fontSize: 12.5,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

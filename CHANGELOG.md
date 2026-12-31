@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Made the Weekday vs. Weekend chart interactive with a tap-to-inspect daily average readout, `tabular-nums` alignment, and accessibility semantics, and linked History Personal Bests tiles and Active Day Span rows to Day Detail.
+- Added an initial loading indicator and resilient retry/error/empty handling on the History tab, made Screen-Off Audio and Habit Flows chain rows tappable to inspect apps, and applied `tabular-nums` formatting consistently across Overview, History, and behavioral card readouts.
 - Added explicit `accessibilityRole`, `accessibilityState`, and combined `accessibilityLabel` semantics across shared UI primitives (`SegmentedControl`, `PrimaryButton`, `SecondaryButton`, `SectionHeader`, `MinutesChipPicker`), `AppListRow`, `WatchlistCard`, interactive charts (`ActiveSpanTimeline`, `DailyBarChart`, `HourlyBarChart`, `MonthlyTrendChart`, `TimeOfDayHeatmap`, `CategoryBreakdownBar`), and Settings actions.
 - Derived Data Health coverage status colors from `useTheme()` palette tokens and made the 30-day coverage strip interactive with an inline day readout and link to Day Detail.
 

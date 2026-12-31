@@ -4,7 +4,12 @@ import { describe, it } from 'node:test';
 import {
   formatActiveSpanDayAccessibilityLabel,
   formatAppRowAccessibilityLabel,
+  formatBackgroundAudioAccessibilityLabel,
+  formatGatewayAppAccessibilityLabel,
+  formatHabitChainAppAccessibilityLabel,
+  formatHistoryDayRowAccessibilityLabel,
   formatMinuteOfDayShort,
+  formatMorningRoutineAccessibilityLabel,
   formatPersonalBestAccessibilityLabel,
   formatWatchlistRowAccessibilityLabel,
   formatWeekdayFullName,
@@ -13,6 +18,11 @@ import {
 import type {
   ActiveSpanDay,
   AppRangeSummary,
+  BackgroundAudioItem,
+  DailyTotal,
+  GatewayAppItem,
+  HabitChainItem,
+  MorningRoutineItem,
   WatchlistItem,
   WeekdayProfileItem,
 } from '../domain/types';
@@ -201,11 +211,119 @@ describe('formatWeekdayProfileAccessibilityLabel', () => {
   });
 });
 
+describe('behavioral overview card accessibility labels', () => {
+  it('formats BackgroundAudioCard rows with screen-off duration', () => {
+    const item: BackgroundAudioItem = {
+      packageName: 'com.spotify.music',
+      appName: 'Spotify',
+      iconUri: null,
+      bgServiceMs: 42 * 60_000,
+    };
+    assert.equal(
+      formatBackgroundAudioAccessibilityLabel(item),
+      'Spotify, 42m screen-off'
+    );
+  });
+
+  it('formats HabitFlowsCard gateway apps with singular and plural counts', () => {
+    const single: GatewayAppItem = {
+      packageName: 'com.example.mail',
+      appName: 'Mail',
+      iconUri: null,
+      gatewayOpens: 1,
+      sharePercent: 12,
+    };
+    assert.equal(
+      formatGatewayAppAccessibilityLabel(single),
+      'Mail, 1 time after unlock, 12%'
+    );
+
+    const multi: GatewayAppItem = {
+      ...single,
+      gatewayOpens: 8,
+      sharePercent: 34,
+    };
+    assert.equal(
+      formatGatewayAppAccessibilityLabel(multi),
+      'Mail, 8 times after unlock, 34%'
+    );
+  });
+
+  it('formats HabitFlowsCard chain endpoints for source and destination apps', () => {
+    const chain: HabitChainItem = {
+      fromPackage: 'com.Slack',
+      fromAppName: 'Slack',
+      toPackage: 'com.google.android.gm',
+      toAppName: 'Gmail',
+      count: 1,
+    };
+    assert.equal(
+      formatHabitChainAppAccessibilityLabel(chain, 'from'),
+      'Slack, jumped to Gmail 1 time'
+    );
+    assert.equal(
+      formatHabitChainAppAccessibilityLabel({ ...chain, count: 5 }, 'to'),
+      'Gmail, opened from Slack 5 times'
+    );
+  });
+
+  it('formats MorningRoutineCard rows with morning duration and share', () => {
+    const item: MorningRoutineItem = {
+      packageName: 'com.nytimes.android',
+      appName: 'NYTimes',
+      iconUri: null,
+      morningMs: 18 * 60_000,
+      sharePercent: 60,
+    };
+    assert.equal(
+      formatMorningRoutineAccessibilityLabel(item),
+      'NYTimes, 18m in first 30 minutes, 60%'
+    );
+  });
+});
+
 describe('formatPersonalBestAccessibilityLabel', () => {
   it('combines metric label, formatted value, date label, and action cue', () => {
     assert.equal(
       formatPersonalBestAccessibilityLabel('Lightest day', '1h 12m', '2026-12-21', 'Mon, Dec 21'),
       'Lightest day: 1h 12m on Mon, Dec 21, open day detail'
     );
+  });
+});
+
+describe('formatHistoryDayRowAccessibilityLabel', () => {
+  it('formats missing, recorded-only, open-count, and today rows', () => {
+    const missing: DailyTotal = {
+      date: '2026-12-20',
+      durationMs: 0,
+      openCount: 0,
+      isMissing: true,
+    };
+    assert.match(formatHistoryDayRowAccessibilityLabel(missing), /, No data$/);
+
+    const recordedOnly: DailyTotal = {
+      date: '2026-12-21',
+      durationMs: 25 * 60_000,
+      openCount: 0,
+    };
+    assert.match(formatHistoryDayRowAccessibilityLabel(recordedOnly), /, 25m, Recorded$/);
+
+    const singleOpenToday: DailyTotal = {
+      date: '2026-12-22',
+      durationMs: 10 * 60_000,
+      openCount: 1,
+      isToday: true,
+    };
+    assert.match(
+      formatHistoryDayRowAccessibilityLabel(singleOpenToday),
+      /\(Today\), 10m, 1 app open$/
+    );
+
+    const multiOpen: DailyTotal = {
+      date: '2026-12-23',
+      durationMs: 90 * 60_000,
+      openCount: 14,
+    };
+    assert.match(formatHistoryDayRowAccessibilityLabel(multiOpen), /, 1h 30m, 14 app opens$/);
   });
 });

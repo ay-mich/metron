@@ -368,6 +368,7 @@ export default function OverviewScreen() {
           {hasPatterns ? (
             <View>
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Toggle behavioral patterns"
                 accessibilityState={{ expanded: showPatterns }}
                 onPress={() => setShowPatterns((prev) => !prev)}
@@ -412,7 +413,7 @@ export default function OverviewScreen() {
                     onPressApp={openAppDetail}
                   />
                   <MorningRoutineCard items={data.morningRoutine} onPressApp={openAppDetail} />
-                  <BackgroundAudioCard items={data.backgroundAudio} />
+                  <BackgroundAudioCard items={data.backgroundAudio} onPressApp={openAppDetail} />
                 </>
               ) : null}
             </View>
@@ -504,9 +505,11 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontSize: 12,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   syncText: {
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   heroValue: {
     fontSize: 38,
@@ -525,6 +528,7 @@ const styles = StyleSheet.create({
   heroAvg: {
     fontSize: 14,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   deltaPill: {
     flexDirection: 'row',
@@ -537,10 +541,12 @@ const styles = StyleSheet.create({
   deltaText: {
     fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   driverText: {
     fontSize: 12,
     marginTop: 8,
+    fontVariant: ['tabular-nums'],
   },
   spanRow: {
     flexDirection: 'row',
@@ -553,6 +559,7 @@ const styles = StyleSheet.create({
   spanText: {
     fontSize: 12,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   statRow: {
     flexDirection: 'row',
@@ -623,10 +630,12 @@ const styles = StyleSheet.create({
   patternsSub: {
     fontSize: 12,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   timeCostText: {
     fontSize: 12,
     fontWeight: '700',
     marginTop: 6,
+    fontVariant: ['tabular-nums'],
   },
 });
