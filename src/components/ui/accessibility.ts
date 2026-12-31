@@ -15,7 +15,26 @@ import type {
   HabitChainItem,
   MorningRoutineItem,
   WatchlistItem,
+  WeekdayProfileItem,
 } from '../../domain/types';
+
+
+const WEEKDAY_FULL_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+/**
+ * Returns the full English weekday name for a `0..6` (Mon..Sun) index.
+ */
+export function formatWeekdayFullName(weekday: number, fallback = ''): string {
+  return WEEKDAY_FULL_NAMES[weekday] ?? fallback;
+}
 
 /**
  * Formats a compact, screen-reader-friendly summary for an AppListRow pressable.
@@ -98,6 +117,29 @@ export function formatActiveSpanDayAccessibilityLabel(
   }
 
   return parts.join(', ');
+}
+
+/**
+ * Formats a concise accessibility label for a WeekdayProfileChart bar.
+ */
+export function formatWeekdayProfileAccessibilityLabel(item: WeekdayProfileItem): string {
+  const dayName = formatWeekdayFullName(item.weekday, item.label);
+  if (item.avgDurationMs <= 0) {
+    return `${dayName}: no recorded usage`;
+  }
+  return `${dayName}: average ${formatDuration(item.avgDurationMs)} per day`;
+}
+
+/**
+ * Formats an accessibility label for a tappable Personal Best StatTile.
+ */
+export function formatPersonalBestAccessibilityLabel(
+  label: string,
+  valueText: string,
+  date: string,
+  dateLabel = formatFullDate(date)
+): string {
+  return `${label}: ${valueText} on ${dateLabel}, open day detail`;
 }
 
 /**

@@ -1,7 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDuration, formatHoursAxis } from '../../domain/time';
 import type { WeekdayProfileItem } from '../../domain/types';
 import { useTheme } from '../../theme';
+import {
+  formatWeekdayFullName,
+  formatWeekdayProfileAccessibilityLabel,
+} from '../ui/accessibility';
 import { chartStyles } from './scale';
 
 export function WeekdayProfileChart({
@@ -14,6 +19,7 @@ export function WeekdayProfileChart({
   weekendAvgMs: number;
 }) {
   const theme = useTheme();
+  const [selectedWeekday, setSelectedWeekday] = useState<number | null>(null);
   const maxMs = Math.max(...profile.map((p) => p.avgDurationMs), 0);
   if (maxMs <= 0) {
     return null;
@@ -21,6 +27,14 @@ export function WeekdayProfileChart({
 
   const diffPct =
     weekdayAvgMs > 0 ? Math.round(((weekendAvgMs - weekdayAvgMs) / weekdayAvgMs) * 100) : null;
+  const selected =
+    selectedWeekday != null ? profile.find((p) => p.weekday === selectedWeekday) ?? null : null;
+  const selectedIsWeekend = selected != null && selected.weekday >= 5;
+  const selectedGroupAvgMs = selectedIsWeekend ? weekendAvgMs : weekdayAvgMs;
+  const selectedGroupDeltaPct =
+    selected != null && selected.avgDurationMs > 0 && selectedGroupAvgMs > 0
+      ? Math.round(((selected.avgDurationMs - selectedGroupAvgMs) / selectedGroupAvgMs) * 100)
+      : null;
 
   return (
     <View
@@ -58,13 +72,62 @@ export function WeekdayProfileChart({
         </View>
       </View>
 
+      <View style={[chartStyles.readoutBar, { backgroundColor: theme.colors.surfaceTonal }]}>
+        {selected ? (
+          <View>
+            <Text style={[chartStyles.readoutPrimary, styles.tabularText, { color: theme.colors.text }]}>
+              {formatWeekdayFullName(selected.weekday, selected.label)} ·{' '}
+              {selected.avgDurationMs > 0
+                ? `avg ${formatDuration(selected.avgDurationMs)} / day`
+                : 'No recorded usage'}
+            </Text>
+            {selectedGroupDeltaPct != null ? (
+              <Text
+                style={[
+                  chartStyles.readoutSecondary,
+                  styles.tabularText,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                {Math.abs(selectedGroupDeltaPct) < 5
+                  ? `In line with ${selectedIsWeekend ? 'weekend' : 'weekday'} average`
+                  : selectedGroupDeltaPct > 0
+                  ? `${selectedGroupDeltaPct}% above ${selectedIsWeekend ? 'weekend' : 'weekday'} average`
+                  : `${Math.abs(selectedGroupDeltaPct)}% below ${selectedIsWeekend ? 'weekend' : 'weekday'} average`}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={[chartStyles.readoutHint, { color: theme.colors.textMuted }]}>
+            Tap any day to inspect its daily average
+          </Text>
+        )}
+      </View>
+
       <View style={chartStyles.wdBarsRow}>
         {profile.map((item) => {
           const isWeekend = item.weekday >= 5;
+          const isSelected = selected?.weekday === item.weekday;
+          const opacity = selected != null && !isSelected ? 0.42 : 1;
           const pct = Math.max(4, Math.round((item.avgDurationMs / maxMs) * 100));
           return (
-            <View key={item.label} style={chartStyles.wdCol}>
-              <Text style={[chartStyles.wdValue, { color: theme.colors.textMuted }]}>
+            <Pressable
+              key={item.weekday}
+              accessibilityRole="button"
+              accessibilityLabel={formatWeekdayProfileAccessibilityLabel(item)}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() =>
+                setSelectedWeekday((prev) => (prev === item.weekday ? null : item.weekday))
+              }
+              style={[chartStyles.wdCol, { opacity }]}
+            >
+              <Text
+                style={[
+                  chartStyles.wdValue,
+                  styles.tabularText,
+                  { color: isSelected ? theme.colors.text : theme.colors.textMuted },
+                ]}
+              >
                 {item.avgDurationMs > 0 ? formatHoursAxis(item.avgDurationMs) : ''}
               </Text>
               <View style={chartStyles.wdTrack}>
@@ -73,7 +136,11 @@ export function WeekdayProfileChart({
                     chartStyles.wdBar,
                     {
                       height: `${item.avgDurationMs > 0 ? pct : 0}%`,
-                      backgroundColor: isWeekend ? theme.colors.accent : theme.colors.primary,
+                      backgroundColor: isSelected
+                        ? theme.colors.chartBarSelected
+                        : isWeekend
+                        ? theme.colors.accent
+                        : theme.colors.primary,
                     },
                   ]}
                 />
@@ -81,12 +148,19 @@ export function WeekdayProfileChart({
               <Text
                 style={[
                   chartStyles.wdLabel,
-                  { color: isWeekend ? theme.colors.accent : theme.colors.textMuted },
+                  {
+                    color: isSelected
+                      ? theme.colors.text
+                      : isWeekend
+                      ? theme.colors.accent
+                      : theme.colors.textMuted,
+                    fontWeight: isSelected ? '700' : '600',
+                  },
                 ]}
               >
                 {item.label}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -98,7 +172,7 @@ const styles = StyleSheet.create({
   splitRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   splitBox: {
     flex: 1,
@@ -113,5 +187,9 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  tabularText: {
+    fontVariant: ['tabular-nums'],
   },
 });

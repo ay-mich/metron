@@ -40,6 +40,7 @@ import {
   computeSessionDistribution,
   computeTimeCostLabel,
   computeTopTransitions,
+  computeTrailingCompletedAverage,
   computeUnderGoalStreak,
   computeWeekdayProfile,
   computeWeeklyRollups,
@@ -51,8 +52,10 @@ import {
   addDays,
   dateKey,
   dateRangeKeys,
+  isValidDateKey,
   lastNDays,
   previousNDays,
+  shiftDateKey,
   startOfLocalDay,
 } from '../domain/time';
 import type {
@@ -335,18 +338,71 @@ export async function loadAppsForRange(
   return aggregateApps(rows, prevMap);
 }
 
-export async function loadDayDetail(date: string): Promise<DayDetailData> {
+export async function loadDayDetail(date: string, now = new Date()): Promise<DayDetailData> {
   await initDatabase();
-  const [rangeApps, hourly, deviceRows] = await Promise.all([
-    loadAppsForRange(date, date),
+  if (!isValidDateKey(date)) {
+    const goalMinutes = await getDailyGoalMinutes();
+    return {
+      date,
+      apps: [],
+      categories: [],
+      hourly: [],
+      dailyGoalMs: goalMinutes != null && goalMinutes > 0 ? goalMinutes * 60_000 : null,
+      baseline14dAvgMs: null,
+      device: {
+        screenOpenCount: 0,
+        unlockCount: 0,
+        firstActiveAt: null,
+        lastActiveAt: null,
+        longestBreakMs: 0,
+      },
+    };
+  }
+
+  const baselineStart = shiftDateKey(date, -14);
+  const baselineEnd = shiftDateKey(date, -1);
+  const baselineKeys = dateRangeKeys(baselineStart, baselineEnd);
+  const todayKey = dateKey(startOfLocalDay(now));
+
+  const [allUsageRows, hourly, deviceRows, baselineCoverageRows, goalMinutes] = await Promise.all([
+    getUsageRowsBetween(baselineStart, date),
     getAggregatedHourlyBetween(date, date),
     getDeviceUsageBetween(date, date),
+    getCoverageBetween(baselineStart, baselineEnd),
+    getDailyGoalMinutes(),
   ]);
+
+  const dayRows: UsageRow[] = [];
+  const baselineRows: UsageRow[] = [];
+  for (const row of allUsageRows) {
+    if (row.date === date) {
+      dayRows.push(row);
+    } else {
+      baselineRows.push(row);
+    }
+  }
+
+  const apps = aggregateApps(dayRows, null).filter((a) => a.included && a.durationMs > 0);
+  const totalDurationMs = apps.reduce((sum, a) => sum + a.durationMs, 0);
+  const categories = aggregateCategories(apps, totalDurationMs);
+
+  const baselineDaily = aggregateDailyTotals(
+    baselineRows,
+    baselineKeys,
+    baselineCoverageRows,
+    todayKey
+  );
+  const baseline14dAvgMs = computeTrailingCompletedAverage(baselineDaily);
+  const dailyGoalMs = goalMinutes != null && goalMinutes > 0 ? goalMinutes * 60_000 : null;
+
   const dayDev = deviceRows[0];
   return {
     date,
-    apps: rangeApps.filter((a) => a.included && a.durationMs > 0),
+    apps,
+    categories,
     hourly,
+    dailyGoalMs,
+    baseline14dAvgMs,
     device: {
       screenOpenCount: dayDev?.screenOpenCount ?? 0,
       unlockCount: dayDev?.unlockCount ?? 0,

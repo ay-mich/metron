@@ -62,6 +62,18 @@ export function computeCompletedDayAverage(daily: DailyTotal[]): number {
 }
 
 /**
+ * Computes the average daily duration across completed recorded days
+ * (excluding missing days and incomplete Today), or null if none exist.
+ */
+export function computeTrailingCompletedAverage(daily: DailyTotal[]): number | null {
+  const completed = daily.filter((d) => !d.isMissing && !d.isToday);
+  if (completed.length === 0) {
+    return null;
+  }
+  return completed.reduce((sum, d) => sum + d.durationMs, 0) / completed.length;
+}
+
+/**
  * Computes apples-to-apples Yesterday total and per-app totals up to `currentHour` (inclusive)
  * from Yesterday's hourly rows. Returns null if Yesterday has no hourly data.
  */

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { formatDuration, formatWeekdayShort } from '../../domain/time';
 import type { ActiveSpanDay } from '../../domain/types';
 import { useTheme } from '../../theme';
@@ -11,9 +12,11 @@ import { chartStyles } from './scale';
 export function ActiveSpanTimeline({
   days,
   avgOvernightBreakMs,
+  onPressDay,
 }: {
   days: ActiveSpanDay[];
   avgOvernightBreakMs: number | null;
+  onPressDay?: (date: string) => void;
 }) {
   const theme = useTheme();
   const hasAny = days.some((d) => d.firstMinuteOfDay != null && d.lastMinuteOfDay != null);
@@ -35,7 +38,9 @@ export function ActiveSpanTimeline({
         <View style={chartStyles.flex}>
           <Text style={[chartStyles.title, { color: theme.colors.text }]}>Active Day Span</Text>
           <Text style={[chartStyles.subtitle, { color: theme.colors.textMuted }]}>
-            First pickup to last active · spots bedtime drift
+            {onPressDay
+              ? 'First pickup to last active · tap any day for details'
+              : 'First pickup to last active · spots bedtime drift'}
           </Text>
         </View>
         {avgOvernightBreakMs ? (
@@ -56,6 +61,7 @@ export function ActiveSpanTimeline({
           <Text style={[styles.spanAxisText, { color: theme.colors.textMuted }]}>6p</Text>
           <Text style={[styles.spanAxisText, { color: theme.colors.textMuted }]}>12a</Text>
         </View>
+        {onPressDay ? <View style={styles.chevronSpacer} /> : null}
       </View>
 
       {days.map((d) => {
@@ -67,15 +73,10 @@ export function ActiveSpanTimeline({
             ? Math.max(3, ((Math.max(endMin, startMin + 15) - startMin) / 1440) * 100)
             : 0;
         const lateBedtime = endMin != null && endMin >= 23 * 60;
+        const baseLabel = formatActiveSpanDayAccessibilityLabel(d);
 
-        return (
-          <View
-            key={d.date}
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={formatActiveSpanDayAccessibilityLabel(d)}
-            style={styles.spanRow}
-          >
+        const rowBody = (
+          <>
             <Text style={[chartStyles.hmRowLabel, { color: theme.colors.textSecondary }]}>
               {formatWeekdayShort(d.date)}
             </Text>
@@ -101,6 +102,33 @@ export function ActiveSpanTimeline({
                 </Text>
               ) : null}
             </View>
+            {onPressDay ? <ChevronRight size={14} color={theme.colors.textMuted} /> : null}
+          </>
+        );
+
+        if (onPressDay) {
+          return (
+            <Pressable
+              key={d.date}
+              accessibilityRole="button"
+              accessibilityLabel={`${baseLabel}, open day detail`}
+              onPress={() => onPressDay(d.date)}
+              style={({ pressed }) => [styles.spanRow, pressed && { opacity: 0.65 }]}
+            >
+              {rowBody}
+            </Pressable>
+          );
+        }
+
+        return (
+          <View
+            key={d.date}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={baseLabel}
+            style={styles.spanRow}
+          >
+            {rowBody}
           </View>
         );
       })}
@@ -123,9 +151,12 @@ const styles = StyleSheet.create({
   spanAxisText: {
     fontSize: 10,
   },
+  chevronSpacer: {
+    width: 14,
+  },
   spanRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 8,
     marginBottom: 8,
   },

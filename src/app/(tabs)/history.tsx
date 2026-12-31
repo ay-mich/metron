@@ -27,6 +27,7 @@ import {
   TimeOfDayHeatmap,
   WeekdayProfileChart,
 } from '../../components/charts';
+import { formatPersonalBestAccessibilityLabel } from '../../components/ui/accessibility';
 import { useUsage } from '../../context/UsageContext';
 import { useTheme } from '../../theme';
 import {
@@ -95,6 +96,11 @@ export default function HistoryTabScreen() {
 
   const canGoForward = pageOffset > 0;
   const maxAppMs = data?.topApps[0]?.durationMs ?? 0;
+  const navigateToDay = (date: string) =>
+    router.push({ pathname: '/day/[date]', params: { date } });
+  const lightestDay = data?.personalRecords.lightestDay ?? null;
+  const longestBreak = data?.personalRecords.longestBreak ?? null;
+  const earliestPutdown = data?.personalRecords.earliestPutdown ?? null;
 
   return (
     <ScrollView
@@ -208,21 +214,18 @@ export default function HistoryTabScreen() {
             subtitle={`${data.days}-day window · colored by category`}
             goalMs={data.dailyGoalMs}
             stackedCategories
-            onPressDay={(date) =>
-              router.push({ pathname: '/day/[date]', params: { date } })
-            }
+            onPressDay={navigateToDay}
           />
 
           {/* Active Day Span & Sleep Gap Timeline */}
           <ActiveSpanTimeline
             days={data.activeSpanDays}
             avgOvernightBreakMs={data.avgOvernightBreakMs}
+            onPressDay={navigateToDay}
           />
 
           {/* Personal Records */}
-          {data.personalRecords.lightestDay ||
-          data.personalRecords.longestBreak ||
-          data.personalRecords.earliestPutdown ? (
+          {lightestDay || longestBreak || earliestPutdown ? (
             <Card>
               <View style={styles.recordHeader}>
                 <Trophy size={16} color={theme.colors.good} />
@@ -230,26 +233,44 @@ export default function HistoryTabScreen() {
                   Personal Bests in Window
                 </Text>
               </View>
-              <View style={styles.statGrid}>
-                {data.personalRecords.lightestDay ? (
+              <View style={[styles.statGrid, styles.recordGrid]}>
+                {lightestDay ? (
                   <StatTile
                     label="Lightest day"
-                    value={formatDuration(data.personalRecords.lightestDay.durationMs)}
-                    sublabel={formatShortDate(data.personalRecords.lightestDay.date)}
+                    value={formatDuration(lightestDay.durationMs)}
+                    sublabel={formatShortDate(lightestDay.date)}
+                    onPress={() => navigateToDay(lightestDay.date)}
+                    accessibilityLabel={formatPersonalBestAccessibilityLabel(
+                      'Lightest day',
+                      formatDuration(lightestDay.durationMs),
+                      lightestDay.date
+                    )}
                   />
                 ) : null}
-                {data.personalRecords.longestBreak ? (
+                {longestBreak ? (
                   <StatTile
                     label="Longest break"
-                    value={formatDuration(data.personalRecords.longestBreak.durationMs)}
-                    sublabel={formatShortDate(data.personalRecords.longestBreak.date)}
+                    value={formatDuration(longestBreak.durationMs)}
+                    sublabel={formatShortDate(longestBreak.date)}
+                    onPress={() => navigateToDay(longestBreak.date)}
+                    accessibilityLabel={formatPersonalBestAccessibilityLabel(
+                      'Longest break',
+                      formatDuration(longestBreak.durationMs),
+                      longestBreak.date
+                    )}
                   />
                 ) : null}
-                {data.personalRecords.earliestPutdown ? (
+                {earliestPutdown ? (
                   <StatTile
                     label="Earliest putdown"
-                    value={formatTimeOfDay(data.personalRecords.earliestPutdown.timeMs)}
-                    sublabel={formatShortDate(data.personalRecords.earliestPutdown.date)}
+                    value={formatTimeOfDay(earliestPutdown.timeMs)}
+                    sublabel={formatShortDate(earliestPutdown.date)}
+                    onPress={() => navigateToDay(earliestPutdown.date)}
+                    accessibilityLabel={formatPersonalBestAccessibilityLabel(
+                      'Earliest putdown',
+                      formatTimeOfDay(earliestPutdown.timeMs),
+                      earliestPutdown.date
+                    )}
                   />
                 ) : null}
               </View>
@@ -439,6 +460,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     marginBottom: 14,
+  },
+  recordGrid: {
+    marginBottom: 0,
   },
   listRow: {
     flexDirection: 'row',

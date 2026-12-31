@@ -10,13 +10,17 @@ import {
   LockOpen,
   Moon,
   Smartphone,
+  Target,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react-native';
 import { AppListRow, Card, SectionHeader, StatTile } from '../../components/ui';
-import { HourlyBarChart } from '../../components/charts';
+import { CategoryBreakdownBar, HourlyBarChart } from '../../components/charts';
 import { useUsage } from '../../context/UsageContext';
 import { useTheme } from '../../theme';
 import {
   dateKey,
+  formatDeltaPercent,
   formatDuration,
   formatFullDate,
   formatShortDate,
@@ -64,7 +68,10 @@ export default function DayDetailScreen() {
   }, [date, validDate, dataVersion]);
 
   const apps = detail?.apps ?? [];
+  const categories = detail?.categories ?? [];
   const hourly = detail?.hourly ?? [];
+  const dailyGoalMs = detail?.dailyGoalMs ?? null;
+  const baseline14dAvgMs = detail?.baseline14dAvgMs ?? null;
   const device = detail?.device ?? {
     screenOpenCount: 0,
     unlockCount: 0,
@@ -79,6 +86,66 @@ export default function DayDetailScreen() {
     0
   );
   const maxAppMs = apps[0]?.durationMs ?? 0;
+
+  const goalPill =
+    totalMs > 0 && dailyGoalMs != null && dailyGoalMs > 0
+      ? (() => {
+          const diff = totalMs - dailyGoalMs;
+          const over = diff > 0;
+          const targetLabel = formatDuration(dailyGoalMs);
+          if (diff === 0) {
+            return {
+              bg: theme.colors.goodBg,
+              fg: theme.colors.good,
+              text: `On ${targetLabel} goal`,
+              a11yLabel: `On daily goal of ${targetLabel}`,
+            };
+          }
+          if (over) {
+            const diffLabel = formatDuration(diff);
+            return {
+              bg: theme.colors.dangerBg,
+              fg: theme.colors.danger,
+              text: `${diffLabel} over ${targetLabel} goal`,
+              a11yLabel: `${diffLabel} over daily goal of ${targetLabel}`,
+            };
+          }
+          const diffLabel = formatDuration(-diff);
+          return {
+            bg: theme.colors.goodBg,
+            fg: theme.colors.good,
+            text: `${diffLabel} under ${targetLabel} goal`,
+            a11yLabel: `${diffLabel} under daily goal of ${targetLabel}`,
+          };
+        })()
+      : null;
+
+  const baselinePill =
+    totalMs > 0 && baseline14dAvgMs != null
+      ? (() => {
+          if (baseline14dAvgMs > 0) {
+            const diff = totalMs - baseline14dAvgMs;
+            const deltaLabel = formatDeltaPercent(diff / baseline14dAvgMs);
+            if (!deltaLabel) return null;
+            const isUp = diff > 0;
+            const avgLabel = formatDuration(baseline14dAvgMs);
+            return {
+              bg: isUp ? theme.colors.warnBg : theme.colors.goodBg,
+              fg: isUp ? theme.colors.warn : theme.colors.good,
+              isUp,
+              text: `${deltaLabel} vs 14d avg (${avgLabel})`,
+              a11yLabel: `${deltaLabel} compared to 14-day average of ${avgLabel}`,
+            };
+          }
+          return {
+            bg: theme.colors.warnBg,
+            fg: theme.colors.warn,
+            isUp: true,
+            text: `+${formatDuration(totalMs)} vs 14d avg (0m)`,
+            a11yLabel: `${formatDuration(totalMs)} more than 14-day average of 0m`,
+          };
+        })()
+      : null;
   const todayKey = dateKey(startOfLocalDay(new Date()));
   const prevDate = validDate && date ? shiftDateKey(date, -1) : null;
   const nextDate = validDate && date ? shiftDateKey(date, 1) : null;
@@ -160,8 +227,42 @@ export default function DayDetailScreen() {
               {formatDuration(totalMs)}
             </Text>
             <Text style={[styles.heroSub, { color: theme.colors.textMuted }]}>
-              Across {apps.length} included apps
+              Across {apps.length} included {apps.length === 1 ? 'app' : 'apps'}
             </Text>
+            {goalPill || baselinePill ? (
+              <View style={styles.pillRow}>
+                {goalPill ? (
+                  <View
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLabel={goalPill.a11yLabel}
+                    style={[styles.deltaPill, { backgroundColor: goalPill.bg }]}
+                  >
+                    <Target size={13} color={goalPill.fg} />
+                    <Text style={[styles.deltaText, { color: goalPill.fg }]}>
+                      {goalPill.text}
+                    </Text>
+                  </View>
+                ) : null}
+                {baselinePill ? (
+                  <View
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLabel={baselinePill.a11yLabel}
+                    style={[styles.deltaPill, { backgroundColor: baselinePill.bg }]}
+                  >
+                    {baselinePill.isUp ? (
+                      <TrendingUp size={13} color={baselinePill.fg} />
+                    ) : (
+                      <TrendingDown size={13} color={baselinePill.fg} />
+                    )}
+                    <Text style={[styles.deltaText, { color: baselinePill.fg }]}>
+                      {baselinePill.text}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
             {device.firstActiveAt ? (
               <View style={[styles.rhythmRow, { borderTopColor: theme.colors.borderSubtle }]}>
                 <Clock size={13} color={theme.colors.textMuted} />
@@ -207,6 +308,8 @@ export default function DayDetailScreen() {
           ) : null}
 
           <HourlyBarChart data={hourly} title="Activity by Hour" />
+
+          <CategoryBreakdownBar categories={categories} />
 
           <SectionHeader title="Apps Used" />
           {apps.length === 0 ? (
@@ -288,6 +391,25 @@ const styles = StyleSheet.create({
   heroSub: {
     fontSize: 13,
     marginTop: 4,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  deltaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  deltaText: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   rhythmRow: {
     flexDirection: 'row',
