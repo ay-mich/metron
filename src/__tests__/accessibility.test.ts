@@ -5,9 +5,17 @@ import {
   formatActiveSpanDayAccessibilityLabel,
   formatAppRowAccessibilityLabel,
   formatMinuteOfDayShort,
+  formatPersonalBestAccessibilityLabel,
   formatWatchlistRowAccessibilityLabel,
+  formatWeekdayFullName,
+  formatWeekdayProfileAccessibilityLabel,
 } from '../components/ui/accessibility';
-import type { ActiveSpanDay, AppRangeSummary, WatchlistItem } from '../domain/types';
+import type {
+  ActiveSpanDay,
+  AppRangeSummary,
+  WatchlistItem,
+  WeekdayProfileItem,
+} from '../domain/types';
 
 function makeApp(overrides: Partial<AppRangeSummary> = {}): AppRangeSummary {
   return {
@@ -161,6 +169,43 @@ describe('formatActiveSpanDayAccessibilityLabel', () => {
     assert.equal(
       formatActiveSpanDayAccessibilityLabel(emptyDay, 'Wed'),
       'Wed: no active span recorded'
+    );
+  });
+});
+
+describe('formatWeekdayProfileAccessibilityLabel', () => {
+  it('maps weekday indices to full names and formats daily averages or empty days', () => {
+    assert.equal(formatWeekdayFullName(0, 'Mon'), 'Monday');
+    assert.equal(formatWeekdayFullName(6, 'Sun'), 'Sunday');
+    assert.equal(formatWeekdayFullName(99, 'Custom'), 'Custom');
+
+    const activeDay: WeekdayProfileItem = {
+      weekday: 5,
+      label: 'Sat',
+      avgDurationMs: 2 * 3600_000 + 15 * 60_000,
+    };
+    assert.equal(
+      formatWeekdayProfileAccessibilityLabel(activeDay),
+      'Saturday: average 2h 15m per day'
+    );
+
+    const zeroDay: WeekdayProfileItem = {
+      weekday: 0,
+      label: 'Mon',
+      avgDurationMs: 0,
+    };
+    assert.equal(
+      formatWeekdayProfileAccessibilityLabel(zeroDay),
+      'Monday: no recorded usage'
+    );
+  });
+});
+
+describe('formatPersonalBestAccessibilityLabel', () => {
+  it('combines metric label, formatted value, date label, and action cue', () => {
+    assert.equal(
+      formatPersonalBestAccessibilityLabel('Lightest day', '1h 12m', '2026-12-21', 'Mon, Dec 21'),
+      'Lightest day: 1h 12m on Mon, Dec 21, open day detail'
     );
   });
 });

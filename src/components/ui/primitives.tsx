@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../theme';
 
 export function Card({
@@ -119,23 +120,19 @@ export function StatTile({
   value,
   sublabel,
   icon,
+  onPress,
+  accessibilityLabel,
 }: {
   label: string;
   value: string;
   sublabel?: string;
   icon?: ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
 }) {
   const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.statTile,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.borderSubtle,
-        },
-      ]}
-    >
+  const content = (
+    <>
       <View style={styles.statTileTop}>
         {icon}
         <Text style={[styles.statLabel, { color: theme.colors.textMuted }]} numberOfLines={1}>
@@ -151,10 +148,55 @@ export function StatTile({
         {value}
       </Text>
       {sublabel ? (
-        <Text style={[styles.statSublabel, { color: theme.colors.textMuted }]} numberOfLines={1}>
-          {sublabel}
-        </Text>
+        <View style={styles.statSublabelRow}>
+          <Text
+            style={[
+              styles.statSublabel,
+              { color: onPress ? theme.colors.primary : theme.colors.textMuted },
+            ]}
+            numberOfLines={1}
+          >
+            {sublabel}
+          </Text>
+          {onPress ? <ChevronRight size={12} color={theme.colors.primary} /> : null}
+        </View>
       ) : null}
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          accessibilityLabel ?? (sublabel ? `${label}: ${value}, ${sublabel}` : `${label}: ${value}`)
+        }
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.statTile,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.borderSubtle,
+            opacity: pressed ? 0.72 : 1,
+          },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      style={[
+        styles.statTile,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.borderSubtle,
+        },
+      ]}
+    >
+      {content}
     </View>
   );
 }
@@ -293,9 +335,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  statSublabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: 2,
+  },
   statSublabel: {
     fontSize: 10.5,
-    marginTop: 2,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   primaryBtn: {
     minHeight: 48,
