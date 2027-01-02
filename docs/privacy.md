@@ -14,7 +14,7 @@ The first refresh imports whatever history Android still exposes. Android keeps 
 
 | Settings action | What it does |
 | --- | --- |
-| **Export CSV** | Exports stored daily app usage for spreadsheets. It includes rows for apps that are excluded from totals and records their inclusion status. |
+| **Export CSV** | Exports stored daily app usage for spreadsheets. Choose **Full history** or an inclusive **Date range**, and optionally filter to **Included apps only** (default exports include excluded apps and record their inclusion status). |
 | **Backup JSON** | Choose **Full history** or an inclusive **Date range**. Range exports include usage, coverage, and app preferences for the selected history, plus the theme and daily goal. Device-local icon paths, refresh logs, and app-to-app transitions are outside the backup format. |
 | **Restore JSON** | Validates and merges a Metron backup of up to 32 MiB into the local database. Imported entries update matching records. Existing records with other keys are kept. |
 | **Rebuild from Android** | Reads the history Android still has and commits usable replacements together. A failed rebuild leaves the saved history in place. Older days and better snapshots remain available. |

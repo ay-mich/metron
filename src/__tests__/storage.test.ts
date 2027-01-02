@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { aggregateHourlyTotals, aggregateMonthlyTotals, computeTimeBlockHeatmap } from '../domain/analytics';
 import { backupDateRange, type BackupPayload } from '../domain/backupFormat';
 import { CSV_HEADER_LINE, formatCsvRow, toCsv } from '../domain/csvFormat';
+import { resolveIncluded } from '../domain/filters';
 import { addDays, dateKey, startOfLocalDay } from '../domain/time';
 
 test('SQLite migrations, snapshot batches, history, and portable backups', async (t) => {
@@ -259,6 +260,56 @@ test('SQLite migrations, snapshot batches, history, and portable backups', async
   assert.equal(
     `${CSV_HEADER_LINE}\n${sortForCsvCompare(streamedRows).map(formatCsvRow).join('\n')}`,
     toCsv(sortForCsvCompare(allHistory))
+  );
+
+  const rangedCsvRows: typeof allHistory = [];
+  const rangedCsvCount = await storage.streamAllUsageRows(
+    async (page) => {
+      rangedCsvRows.push(...page);
+    },
+    16,
+    { range: backupDateRange('2026-12-05', '2026-12-06') }
+  );
+  const expectedRanged = allHistory.filter((r) => r.date >= '2026-12-05' && r.date <= '2026-12-06');
+  assert.equal(rangedCsvCount, expectedRanged.length);
+  assert.deepEqual(sortForCsvCompare(rangedCsvRows), sortForCsvCompare(expectedRanged));
+  assert.ok(!rangedCsvRows.some((r) => r.date === 'unknown-date'));
+
+  const includedOnlyRows: typeof allHistory = [];
+  const includedOnlyCount = await storage.streamAllUsageRows(
+    async (page) => {
+      includedOnlyRows.push(...page);
+    },
+    16,
+    { range: backupDateRange('2026-12-05', '2026-12-06'), includedOnly: true }
+  );
+  const expectedIncludedOnly = expectedRanged.filter((r) =>
+    resolveIncluded(r.packageName, r.preferenceIncluded, {
+      isSystemApp: r.isSystemApp,
+      isLaunchable: r.isLaunchable,
+    })
+  );
+  assert.equal(includedOnlyCount, expectedIncludedOnly.length);
+  assert.deepEqual(sortForCsvCompare(includedOnlyRows), sortForCsvCompare(expectedIncludedOnly));
+  assert.ok(!includedOnlyRows.some((r) => r.packageName === apps[0].packageName));
+
+  let emptyPageCalled = false;
+  assert.equal(
+    await storage.streamAllUsageRows(
+      async () => {
+        emptyPageCalled = true;
+      },
+      16,
+      { range: backupDateRange('2030-01-01', '2030-01-02') }
+    ),
+    0
+  );
+  assert.equal(emptyPageCalled, false);
+  await assert.rejects(
+    storage.streamAllUsageRows(async () => {}, 16, {
+      range: { startDate: '2026-02-29', endDate: '2026-03-01' },
+    }),
+    /start and end date/
   );
 
   const monthly = await storage.getLatestMonthlyUsage();

@@ -34,6 +34,114 @@ import type { DailyTotal } from '../../domain/types';
 import { lastNDays } from '../../domain/time';
 import { loadRecentDailyTotals } from '../../services/queries';
 
+type CsvScope = 'full' | 'range';
+
+const CSV_SCOPE_OPTIONS: { value: CsvScope; label: string }[] = [
+  { value: 'full', label: 'Full history' },
+  { value: 'range', label: 'Date range' },
+];
+
+function DateRangeFields({
+  startDate,
+  endDate,
+  onChangeStart,
+  onChangeEnd,
+  disabled,
+  accessibilityPrefix,
+}: {
+  startDate: string;
+  endDate: string;
+  onChangeStart: (value: string) => void;
+  onChangeEnd: (value: string) => void;
+  disabled: boolean;
+  accessibilityPrefix: string;
+}) {
+  const theme = useTheme();
+  const presets = [
+    {
+      label: 'Last 30d',
+      start: lastNDays(30)[0],
+      end: lastNDays(1)[0],
+    },
+    {
+      label: 'Last 90d',
+      start: lastNDays(90)[0],
+      end: lastNDays(1)[0],
+    },
+    {
+      label: 'This year',
+      start: `${new Date().getFullYear()}-01-01`,
+      end: lastNDays(1)[0],
+    },
+  ];
+
+  return (
+    <>
+      <View style={styles.goalChips}>
+        {presets.map((preset) => {
+          const selected = startDate === preset.start && endDate === preset.end;
+          return (
+            <Pressable
+              key={preset.label}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={`${accessibilityPrefix} ${preset.label}`}
+              accessibilityState={{ selected, disabled }}
+              onPress={() => {
+                onChangeStart(preset.start);
+                onChangeEnd(preset.end);
+              }}
+              style={[
+                styles.rangePresetChip,
+                {
+                  backgroundColor: selected
+                    ? theme.colors.primaryContainer
+                    : theme.colors.surfaceTonal,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rangePresetText,
+                  {
+                    color: selected
+                      ? theme.colors.onPrimaryContainer
+                      : theme.colors.text,
+                  },
+                ]}
+              >
+                {preset.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.backupRangeFields}>
+        {[
+          { label: 'Start date', value: startDate, update: onChangeStart },
+          { label: 'End date', value: endDate, update: onChangeEnd },
+        ].map(({ label, value, update }) => (
+          <View key={label} style={styles.flex}>
+            <Text style={[styles.rowSub, { color: theme.colors.textMuted }]}>{label}</Text>
+            <TextInput
+              accessibilityLabel={`${accessibilityPrefix} ${label}`}
+              value={value}
+              onChangeText={update}
+              editable={!disabled}
+              maxLength={10}
+              autoCorrect={false}
+              returnKeyType="done"
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={theme.colors.textMuted}
+              style={[styles.dateInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
+            />
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -78,6 +186,11 @@ export default function SettingsTabScreen() {
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [showCsvOptions, setShowCsvOptions] = useState(false);
+  const [csvScope, setCsvScope] = useState<CsvScope>('full');
+  const [csvIncludedOnly, setCsvIncludedOnly] = useState(false);
+  const [csvStart, setCsvStart] = useState(() => lastNDays(30)[0]);
+  const [csvEnd, setCsvEnd] = useState(() => lastNDays(1)[0]);
   const [showBackupRange, setShowBackupRange] = useState(false);
   const [backupStart, setBackupStart] = useState(() => lastNDays(30)[0]);
   const [backupEnd, setBackupEnd] = useState(() => lastNDays(1)[0]);
@@ -129,8 +242,18 @@ export default function SettingsTabScreen() {
     setLocalNoticeIsError(false);
     setExporting(true);
     try {
-      const count = await shareUsageCsv();
-      setLocalNotice(count ? `Exported ${count} usage rows.` : 'No local usage rows to export yet.');
+      const range = csvScope === 'range' ? backupDateRange(csvStart, csvEnd) : undefined;
+      const count = await shareUsageCsv({ range, includedOnly: csvIncludedOnly });
+      if (count > 0) {
+        setShowCsvOptions(false);
+        setLocalNotice(`Exported ${count} usage ${count === 1 ? 'row' : 'rows'}.`);
+      } else {
+        setLocalNotice(
+          range || csvIncludedOnly
+            ? 'No matching usage rows to export.'
+            : 'No local usage rows to export yet.'
+        );
+      }
     } catch (error) {
       setLocalNoticeIsError(true);
       setLocalNotice(error instanceof Error ? error.message : 'Export failed.');
@@ -315,9 +438,15 @@ export default function SettingsTabScreen() {
         <Pressable
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel="Export CSV, share all stored daily usage rows for spreadsheets"
-          accessibilityState={{ disabled: busy }}
-          onPress={() => void handleExport()}
+          accessibilityLabel="Export CSV, configure date range or included apps filter and export usage rows"
+          accessibilityState={{ disabled: busy, expanded: showCsvOptions }}
+          onPress={() => {
+            if (!showCsvOptions) {
+              setCsvStart(lastNDays(30)[0]);
+              setCsvEnd(lastNDays(1)[0]);
+            }
+            setShowCsvOptions((prev) => !prev);
+          }}
           style={({ pressed }) => [
             styles.row,
             { borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
@@ -328,11 +457,71 @@ export default function SettingsTabScreen() {
           <View style={styles.flex}>
             <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Export CSV</Text>
             <Text style={[styles.rowSub, { color: theme.colors.textMuted }]}>
-              Share all stored daily usage rows for spreadsheets
+              Export daily usage rows with optional date range and included-only filter
             </Text>
           </View>
           <ChevronRight size={18} color={theme.colors.textMuted} />
         </Pressable>
+
+        {showCsvOptions ? (
+          <View style={styles.backupRange}>
+            <SegmentedControl
+              options={CSV_SCOPE_OPTIONS}
+              value={csvScope}
+              onChange={setCsvScope}
+            />
+            {csvScope === 'range' ? (
+              <DateRangeFields
+                startDate={csvStart}
+                endDate={csvEnd}
+                onChangeStart={setCsvStart}
+                onChangeEnd={setCsvEnd}
+                disabled={busy}
+                accessibilityPrefix="CSV export"
+              />
+            ) : null}
+            <View style={styles.csvToggleRow}>
+              <View style={styles.flex}>
+                <Text style={[styles.rowTitle, { color: theme.colors.text }]}>
+                  Included apps only
+                </Text>
+                <Text style={[styles.rowSub, { color: theme.colors.textMuted }]}>
+                  Omit excluded background/system apps and hidden packages
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Export included apps only"
+                disabled={busy}
+                value={csvIncludedOnly}
+                onValueChange={setCsvIncludedOnly}
+                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <View style={styles.backupRangeActions}>
+              <Pressable
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={exporting ? 'Preparing CSV export' : 'Export CSV file'}
+                accessibilityState={{ disabled: busy }}
+                onPress={() => void handleExport()}
+              >
+                <Text style={[styles.rowTitle, { color: theme.colors.primary }]}>
+                  {exporting ? 'Preparing CSV…' : 'Export CSV'}
+                </Text>
+              </Pressable>
+              <Pressable
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel CSV export options"
+                accessibilityState={{ disabled: busy }}
+                onPress={() => setShowCsvOptions(false)}
+              >
+                <Text style={[styles.rowTitle, { color: theme.colors.textMuted }]}>Cancel</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         <Pressable
           disabled={busy}
@@ -369,83 +558,14 @@ export default function SettingsTabScreen() {
 
         {showBackupRange ? (
           <View style={styles.backupRange}>
-            <View style={styles.goalChips}>
-              {[
-                {
-                  label: 'Last 30d',
-                  start: lastNDays(30)[0],
-                  end: lastNDays(1)[0],
-                },
-                {
-                  label: 'Last 90d',
-                  start: lastNDays(90)[0],
-                  end: lastNDays(1)[0],
-                },
-                {
-                  label: 'This year',
-                  start: `${new Date().getFullYear()}-01-01`,
-                  end: lastNDays(1)[0],
-                },
-              ].map((preset) => {
-                const selected = backupStart === preset.start && backupEnd === preset.end;
-                return (
-                  <Pressable
-                    key={preset.label}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    accessibilityLabel={preset.label}
-                    accessibilityState={{ selected, disabled: busy }}
-                    onPress={() => {
-                      setBackupStart(preset.start);
-                      setBackupEnd(preset.end);
-                    }}
-                    style={[
-                      styles.rangePresetChip,
-                      {
-                        backgroundColor: selected
-                          ? theme.colors.primaryContainer
-                          : theme.colors.surfaceTonal,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.rangePresetText,
-                        {
-                          color: selected
-                            ? theme.colors.onPrimaryContainer
-                            : theme.colors.text,
-                        },
-                      ]}
-                    >
-                      {preset.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={styles.backupRangeFields}>
-              {[
-                { label: 'Start date', value: backupStart, update: setBackupStart },
-                { label: 'End date', value: backupEnd, update: setBackupEnd },
-              ].map(({ label, value, update }) => (
-                <View key={label} style={styles.flex}>
-                  <Text style={[styles.rowSub, { color: theme.colors.textMuted }]}>{label}</Text>
-                  <TextInput
-                    accessibilityLabel={label}
-                    value={value}
-                    onChangeText={update}
-                    editable={!busy}
-                    maxLength={10}
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.dateInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
-                  />
-                </View>
-              ))}
-            </View>
+            <DateRangeFields
+              startDate={backupStart}
+              endDate={backupEnd}
+              onChangeStart={setBackupStart}
+              onChangeEnd={setBackupEnd}
+              disabled={busy}
+              accessibilityPrefix="Backup"
+            />
             <View style={styles.backupRangeActions}>
               <Pressable
                 disabled={busy}
@@ -653,6 +773,11 @@ const styles = StyleSheet.create({
   backupRange: {
     gap: 12,
     paddingBottom: 15,
+  },
+  csvToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   backupRangeFields: {
     flexDirection: 'row',
