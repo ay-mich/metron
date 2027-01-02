@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- `Budgeted` and `Customized` quick-filter chips with counts and empty states on the Apps tab, backed by `matchesAppQuickFilter` in `src/domain/filters.ts`.
 - Category breakdown chart and daily goal / trailing 14-day completed-average comparison pills on Day Detail, gracefully handling empty days, missing baseline days, and unset daily goals.
 - Per-app under-budget streak and 30-day compliance rate on App Detail, computed from completed recorded days while excluding unrecorded days and incomplete Today.
 - Daily budget hit-rate preview in App Detail and Settings when selecting preset or custom minute budgets, computed over recent completed recorded days while excluding missing days and incomplete Today.

@@ -16,6 +16,7 @@ import { Search, X } from 'lucide-react-native';
 import { AppListRow, SegmentedControl } from '../../components/ui';
 import { useUsage } from '../../context/UsageContext';
 import { ALL_CATEGORIES, CATEGORY_COLORS, useTheme } from '../../theme';
+import { matchesAppQuickFilter, type AppQuickFilter } from '../../domain/filters';
 import { formatDuration, lastNDays, previousNDays } from '../../domain/time';
 import type {
   AppCategory,
@@ -37,6 +38,41 @@ const FILTER_OPTIONS: { value: AppFilter; label: string }[] = [
   { value: 'excluded', label: 'Excluded' },
   { value: 'all', label: 'All' },
 ];
+
+const QUICK_FILTER_OPTIONS: { value: AppQuickFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'budgeted', label: 'Budgeted' },
+  { value: 'customized', label: 'Customized' },
+];
+
+function getAppsEmptyMessage(params: {
+  quickFilter: AppQuickFilter;
+  sortMode: AppSortMode;
+  quickFilterCount: number;
+}): string {
+  const { quickFilter, sortMode, quickFilterCount } = params;
+  if (quickFilter === 'budgeted') {
+    if (quickFilterCount === 0) {
+      return 'No apps with a daily budget in this view. Set a daily limit from an app’s detail screen.';
+    }
+    if (sortMode === 'quick_checks') {
+      return 'No budgeted apps with at least 3 opens in this period.';
+    }
+    return 'No budgeted apps match your current filter.';
+  }
+  if (quickFilter === 'customized') {
+    if (quickFilterCount === 0) {
+      return 'No customized apps in this view yet. Set a budget, custom category, or inclusion override on an app.';
+    }
+    if (sortMode === 'quick_checks') {
+      return 'No customized apps with at least 3 opens in this period.';
+    }
+    return 'No customized apps match your current filter.';
+  }
+  return sortMode === 'quick_checks'
+    ? 'No apps with at least 3 opens in this period yet.'
+    : 'No apps match your current filter.';
+}
 
 const SORT_OPTIONS: { value: AppSortMode; label: string }[] = [
   { value: 'time', label: 'Most Time' },
@@ -88,6 +124,7 @@ export default function AppsTabScreen() {
   const { refreshing, dataVersion, refresh, toggleAppIncluded } = useUsage();
   const [period, setPeriod] = useState<OverviewPeriod>('7d');
   const [filter, setFilter] = useState<AppFilter>('included');
+  const [quickFilter, setQuickFilter] = useState<AppQuickFilter>('all');
   const [selectedCategory, setSelectedCategory] = useState<AppCategory | null>(null);
   const [sortMode, setSortMode] = useState<AppSortMode>('time');
   const [search, setSearch] = useState('');
@@ -132,22 +169,38 @@ export default function AppsTabScreen() {
     };
   }, [period, dataVersion]);
 
+  const quickFilterCounts = useMemo(() => {
+    let all = 0;
+    let budgeted = 0;
+    let customized = 0;
+    for (const app of apps ?? []) {
+      if (filter === 'included' && !app.included) continue;
+      if (filter === 'excluded' && app.included) continue;
+      all += 1;
+      if (matchesAppQuickFilter(app, 'budgeted')) budgeted += 1;
+      if (matchesAppQuickFilter(app, 'customized')) customized += 1;
+    }
+    return { all, budgeted, customized };
+  }, [apps, filter]);
+
   const availableCategories = useMemo(() => {
     const present = new Set<AppCategory>();
     for (const app of apps ?? []) {
       if (filter === 'included' && !app.included) continue;
       if (filter === 'excluded' && app.included) continue;
+      if (!matchesAppQuickFilter(app, quickFilter)) continue;
       present.add(app.category);
     }
     if (selectedCategory) present.add(selectedCategory);
     return ALL_CATEGORIES.filter((cat) => present.has(cat));
-  }, [apps, filter, selectedCategory]);
+  }, [apps, filter, quickFilter, selectedCategory]);
 
   const filtered = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     const list = (apps ?? []).filter((app) => {
       if (filter === 'included' && !app.included) return false;
       if (filter === 'excluded' && app.included) return false;
+      if (!matchesAppQuickFilter(app, quickFilter)) return false;
       if (selectedCategory && app.category !== selectedCategory) return false;
       if (sortMode === 'quick_checks' && app.openCount < 3) return false;
       if (!q) return true;
@@ -171,7 +224,7 @@ export default function AppsTabScreen() {
           return b.durationMs - a.durationMs || a.appName.localeCompare(b.appName);
       }
     });
-  }, [apps, filter, selectedCategory, deferredSearch, sortMode]);
+  }, [apps, filter, quickFilter, selectedCategory, deferredSearch, sortMode]);
 
   const includedSummary = useMemo(() => {
     const inc = (apps ?? []).filter((a) => a.included && a.durationMs > 0);
@@ -261,6 +314,63 @@ export default function AppsTabScreen() {
         </View>
 
         <SegmentedControl options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
+
+        {/* Quick Filter Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.sortRow}
+        >
+          {QUICK_FILTER_OPTIONS.map((opt) => {
+            const active = quickFilter === opt.value;
+            const count = quickFilterCounts[opt.value];
+            const countLabel = count === 1 ? '1 app' : `${count} apps`;
+            return (
+              <Pressable
+                key={opt.value}
+                accessibilityRole="button"
+                accessibilityLabel={apps ? `${opt.label}, ${countLabel}` : opt.label}
+                accessibilityState={{ selected: active }}
+                onPress={() =>
+                  setQuickFilter((prev) =>
+                    opt.value === 'all' ? 'all' : prev === opt.value ? 'all' : opt.value
+                  )
+                }
+                style={[
+                  styles.sortChip,
+                  styles.quickFilterChip,
+                  {
+                    backgroundColor: active
+                      ? theme.colors.primaryContainer
+                      : theme.colors.surface,
+                    borderColor: active ? theme.colors.primary : theme.colors.borderSubtle,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sortChipText,
+                    { color: active ? theme.colors.onPrimaryContainer : theme.colors.textSecondary },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+                {apps ? (
+                  <Text
+                    style={[
+                      styles.quickFilterCount,
+                      {
+                        color: active ? theme.colors.onPrimaryContainer : theme.colors.textMuted,
+                      },
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {/* Sort Insight Chips */}
         <ScrollView
@@ -379,8 +489,8 @@ export default function AppsTabScreen() {
 
         {apps ? (
           <Text style={[styles.summaryText, { color: theme.colors.textMuted }]}>
-            {selectedCategory
-              ? `${filtered.length} apps in ${selectedCategory} · `
+            {quickFilter !== 'all' || selectedCategory
+              ? `${filtered.length} ${quickFilter === 'budgeted' ? 'budgeted ' : quickFilter === 'customized' ? 'customized ' : ''}${filtered.length === 1 ? 'app' : 'apps'}${selectedCategory ? ` in ${selectedCategory}` : ''} · `
               : ''}
             {formatDuration(includedSummary.totalMs)} across {includedSummary.count} included apps
           </Text>
@@ -477,11 +587,33 @@ export default function AppsTabScreen() {
               <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Loading apps" />
             </View>
           ) : error ? undefined : (
-            <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
-              {sortMode === 'quick_checks'
-                ? 'No apps with at least 3 opens in this period yet.'
-                : 'No apps match your current filter.'}
-            </Text>
+            <View style={styles.emptyWrap}>
+              <Text style={[styles.empty, { color: theme.colors.textMuted }]}>
+                {getAppsEmptyMessage({
+                  quickFilter,
+                  sortMode,
+                  quickFilterCount: quickFilterCounts[quickFilter],
+                })}
+              </Text>
+              {quickFilter !== 'all' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Show all apps"
+                  onPress={() => setQuickFilter('all')}
+                  style={[
+                    styles.emptyResetBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.emptyResetText, { color: theme.colors.primary }]}>
+                    Show all apps
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           )
         }
         renderItem={renderAppItem}
@@ -525,6 +657,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  quickFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  quickFilterCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   catChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,10 +700,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 28,
   },
+  emptyWrap: {
+    alignItems: 'center',
+    marginTop: 32,
+    paddingHorizontal: 20,
+    gap: 12,
+  },
   empty: {
     textAlign: 'center',
-    marginTop: 32,
     fontSize: 14,
+    lineHeight: 20,
+  },
+  emptyResetBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  emptyResetText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   highlightRow: {
     flexDirection: 'row',
