@@ -55,6 +55,31 @@ export function resolveIncluded(
   return preference ?? isDefaultIncludedPackage(packageName, options);
 }
 
+export type AppQuickFilter = 'all' | 'budgeted' | 'customized';
+
+export function matchesAppQuickFilter(
+  app: {
+    dailyLimitMinutes: number | null;
+    preferenceIncluded: boolean | null;
+    customCategory: string | null;
+  },
+  mode: AppQuickFilter
+): boolean {
+  switch (mode) {
+    case 'budgeted':
+      return app.dailyLimitMinutes != null && app.dailyLimitMinutes > 0;
+    case 'customized':
+      return (
+        app.preferenceIncluded != null ||
+        app.customCategory != null ||
+        app.dailyLimitMinutes != null
+      );
+    case 'all':
+    default:
+      return true;
+  }
+}
+
 export const PACKAGE_FILTER_SQL = {
   excludedNames: OBVIOUS_BACKGROUND_PACKAGES.map(() => '?').join(', '),
   excludedPrefixes: OBVIOUS_BACKGROUND_PACKAGES.map(() => 'instr(normalized, ?) = 1').join(' OR '),
